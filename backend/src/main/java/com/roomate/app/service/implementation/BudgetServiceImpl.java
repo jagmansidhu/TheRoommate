@@ -40,6 +40,8 @@ public class BudgetServiceImpl implements BudgetService {
 
     private static final Logger log = LoggerFactory.getLogger(BudgetServiceImpl.class);
     private static final ZoneId BUDGET_ZONE = ZoneId.of("UTC");
+    // Upstream details (webhook URL, n8n status/body) go to the server log, never to the client.
+    static final String UPLOAD_FAILED = "Failed to forward receipts to processing service.";
 
     @Value("${n8n.webhook.url:}")
     private String n8nWebhookUrl;
@@ -230,14 +232,15 @@ public class BudgetServiceImpl implements BudgetService {
 
 
             if (!response.getStatusCode().is2xxSuccessful()) {
-                throw new UserApiError("n8n webhook returned status: " + response.getStatusCode());
+                log.error("n8n webhook returned status {}", response.getStatusCode());
+                throw new UserApiError(UPLOAD_FAILED);
             }
         } catch (UserApiError e) {
             throw e;
         } catch (Exception e) {
             // The exception text can include the internal webhook URL; keep it in the server log only.
             log.error("Failed to forward receipts to n8n", e);
-            throw new UserApiError("Failed to forward receipts to processing service.");
+            throw new UserApiError(UPLOAD_FAILED);
         }
     }
 }

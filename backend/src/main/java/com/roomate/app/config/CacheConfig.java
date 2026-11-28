@@ -12,6 +12,7 @@ import org.springframework.lang.Nullable;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /**
  * In-process caching for chores and utilities.
@@ -73,6 +74,20 @@ public class CacheConfig {
                 return get(key);
             }
             return super.putIfAbsent(key, value);
+        }
+
+        /** A null from the loader is returned as-is and not cached (Caffeine stores nothing for a null mapping). */
+        @Override
+        @Nullable
+        @SuppressWarnings("unchecked")
+        public <T> T get(Object key, Callable<T> valueLoader) {
+            return (T) getNativeCache().get(key, k -> {
+                try {
+                    return valueLoader.call();
+                } catch (Exception e) {
+                    throw new ValueRetrievalException(key, valueLoader, e);
+                }
+            });
         }
     }
 }

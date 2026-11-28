@@ -111,8 +111,8 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 1. Create a Railway project and add a **GitHub** source pointing to `backend/`.
 2. Add one **PostgreSQL** service. It holds the core tables and the budget tables.
-3. Point the backend at it. Either reference Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables on the backend service, or set the `POSTGRESQL_*` variables. `POSTGRESQL_*` wins when both are set, one variable at a time, so when switching to the `PG*` references delete every old `POSTGRESQL_*` variable. Otherwise a leftover host or user is paired with the new password. The host and password have no default: if neither form is set, startup fails with an error naming the missing variable.
-4. Set the other required environment variables (see table below). Do not set `PORT`; Railway injects it and Spring Boot listens on it.
+3. Point the backend at it. Either reference Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables on the backend service, or set all five `POSTGRESQL_*` variables. The two sets are never mixed: if any `POSTGRESQL_*` variable is present, all five must be set and non-empty, and the `PG*` variables are ignored. Startup fails with an error naming the problem otherwise, so delete every old `POSTGRESQL_*` variable when switching to the `PG*` references. Only the port has a default (`5432`).
+4. Set `PORT=8085` on the backend service so its private-network address has a fixed port (Spring Boot listens on `PORT`), then set the other required environment variables (see table below).
 5. Railway reads `backend/railway.json` automatically and builds with `backend/Dockerfile`.
 6. Health check: `GET /actuator/health/liveness` (timeout 60 s).
 
@@ -120,7 +120,7 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 1. Add a second Railway service pointing to `frontend/`.
 2. Set variables on the frontend service:
-   - `REACT_APP_BASE_API_URL` — backend URL. The browser does not call this host. nginx proxies `/api` and `/user` to it at container start, so the session cookie stays on the page's host. `up.railway.app` is a public suffix, and a cookie set on the API host is not sent from the page.
+   - `REACT_APP_BASE_API_URL` — the backend's **private network** URL, `http://<backend-service>.railway.internal:8085` (the port is the backend's `PORT`). The browser does not call this host. nginx proxies `/api` and `/user` to it at container start, so the session cookie stays on the page's host. `up.railway.app` is a public suffix, and a cookie set on the API host is not sent from the page. Do not use the backend's public `up.railway.app` URL here: nginx would then reach the backend from a public egress address, and the rate limiter would put every user in one bucket (see Known limitations).
    - `REACT_APP_N8N_WEBHOOK_URL` — n8n webhook URL (optional; required for receipt parsing). This one is baked into the bundle at build time.
 3. Railway reads `frontend/railway.json` and builds with `frontend/Dockerfile`.
 4. Health check: `GET /health` (returns `200 OK` via nginx).
@@ -146,7 +146,7 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ACTIVE_PROFILE` | `dev` | Spring profile (`dev` / `prod`) |
-| `PORT` | *(injected by Railway)* | HTTP port the JVM listens on |
+| `PORT` | *(injected by Railway)* | HTTP port the JVM listens on. Set it to `8085` on Railway so the frontend's private-network URL has a fixed port |
 | `CONTAINER_PORT` | `8085` | Port used when `PORT` is unset (Docker Compose) |
 | `RATE_LIMIT_ENABLED` | `true` | Turns the in-memory rate limiter on or off |
 | `EMAIL_HOST` | *(empty)* | SMTP host |
@@ -160,7 +160,7 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 | Variable | When it is read | Description |
 |----------|-----------------|-------------|
-| `REACT_APP_BASE_API_URL` | Container start | Backend URL used by nginx as the proxy target. No trailing path. |
+| `REACT_APP_BASE_API_URL` | Container start | Backend private-network URL used by nginx as the proxy target, e.g. `http://<backend-service>.railway.internal:8085`. No trailing path. |
 | `REACT_APP_N8N_WEBHOOK_URL` | Image build | n8n webhook URL for receipt parsing (optional) |
 
 > **Important:** `REACT_APP_N8N_WEBHOOK_URL` is baked into the static bundle. Changing it requires a rebuild. `REACT_APP_BASE_API_URL` is read when nginx starts. Changing it requires a redeploy of the frontend service, not a backend redeploy.
@@ -229,8 +229,10 @@ Workflows in `.github/workflows/`:
   With more than one backend replica, each replica counts and caches on its own.
 - **Client IP for rate limiting:** `X-Forwarded-For` is read from the right, skipping only hops on
   private, loopback, carrier-grade NAT (`100.64.0.0/10`) or IPv6 unique-local addresses. The first public
-  address is the client; anything a client puts further left is ignored. If a proxy reaches the backend
-  from a public address (for example nginx calling the backend's public URL), that proxy's address is
-  what gets limited, so all users behind it share one bucket.
+  address is the client; anything a client puts further left is ignored. This is why the frontend must
+  proxy to the backend's `*.railway.internal` URL: Railway's private network uses unique-local
+  addresses (`fd12::/16`), so the nginx hop is skipped. If a proxy reaches the backend from a public
+  address (for example nginx calling the backend's public URL), that proxy's address is what gets
+  limited, so all users behind it share one bucket.
 - **DataSeeder:** May auto-insert test data in `dev` profile environments.
   Check for duplicate-looking entries when debugging.

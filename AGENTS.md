@@ -52,7 +52,7 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
 - JPA is `ddl-auto: update` and Flyway is disabled, so schema drift between environments is possible.
 
 ## Environment Variables (high-impact)
-- Backend required: `POSTGRESQL_*` (host/port/database/username/password) or Railway's `PG*` equivalents (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`), and `JWT_KEY` (>=32 chars).
+- Backend required: all five `POSTGRESQL_*` (host/port/database/username/password) or Railway's `PG*` equivalents (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`), never a mix (`DatasourceEnvironmentValidator` fails startup on a partial or blank `POSTGRESQL_*` set), and `JWT_KEY` (>=32 chars).
 - Backend email (optional, needed for invites): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_ID`, `EMAIL_PASSWORD`.
 - Backend optional: `ACTIVE_PROFILE` (`prod`/`dev`), `PORT` (Railway-injected) then `CONTAINER_PORT` (default `8085`), `RATE_LIMIT_ENABLED` (default `true`), `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_TOKEN`, `CORS_ALLOWED_ORIGINS`.
 - Frontend build-time: `REACT_APP_BASE_API_URL` (required), `REACT_APP_N8N_WEBHOOK_URL` (optional).

@@ -48,6 +48,8 @@ class CacheConfigTest {
         assertNull(cache.get("k"));
         assertNull(cache.putIfAbsent("k", null));
         assertNull(cache.get("k"));
+        assertNull(cache.get("k", () -> null));
+        assertNull(cache.get("k"));
     }
 
     @Test

@@ -6,10 +6,10 @@ spring:
   profiles:
     active: ${ACTIVE_PROFILE:dev}
   datasource:
-    # POSTGRESQL_* wins; otherwise Railway's Postgres PG* variables are used.
-    # Host and password have no default, so a missing variable fails startup and names itself.
-    url: jdbc:postgresql://${POSTGRESQL_HOST:${PGHOST}}:${POSTGRESQL_PORT:${PGPORT:5432}}/${POSTGRESQL_DATABASE:${PGDATABASE:daroomate}}
-    username: ${POSTGRESQL_USERNAME:${PGUSER:postgres}}
+    # Either all five POSTGRESQL_* variables or Railway's PG* variables; DatasourceEnvironmentValidator
+    # rejects partial or blank POSTGRESQL_* sets so the two are never mixed. Only the port has a default.
+    url: jdbc:postgresql://${POSTGRESQL_HOST:${PGHOST}}:${POSTGRESQL_PORT:${PGPORT:5432}}/${POSTGRESQL_DATABASE:${PGDATABASE}}
+    username: ${POSTGRESQL_USERNAME:${PGUSER}}
     password: ${POSTGRESQL_PASSWORD:${PGPASSWORD}}
   flyway:
     enabled: false
