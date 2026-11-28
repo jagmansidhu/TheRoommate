@@ -14,7 +14,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -23,7 +25,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -50,9 +51,9 @@ class BudgetE2ETest {
     void budgetCrudStatsAndSettingsPersist() throws Exception {
         BudgetSettingsDto settings = new BudgetSettingsDto();
         settings.monthlyBudget = new BigDecimal("500.00");
-        mockMvc.perform(put("/api/budget/settings").with(csrf())
+        mockMvc.perform(withCsrf(put("/api/budget/settings")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(settings)))
+                        .content(objectMapper.writeValueAsString(settings))))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/budget/settings"))
                 .andExpect(status().isOk())
@@ -64,9 +65,9 @@ class BudgetE2ETest {
         request.description = "Weekly shop";
         request.status = "APPROVED";
         request.paymentDate = Instant.now();
-        String body = mockMvc.perform(post("/api/budget/entries").with(csrf())
+        String body = mockMvc.perform(withCsrf(post("/api/budget/entries")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.category").value("Groceries"))
                 .andReturn().getResponse().getContentAsString();
@@ -87,13 +88,13 @@ class BudgetE2ETest {
 
         UpdateCategoryRequest update = new UpdateCategoryRequest();
         update.category = "Utilities";
-        mockMvc.perform(put("/api/budget/entries/" + id + "/category").with(csrf())
+        mockMvc.perform(withCsrf(put("/api/budget/entries/" + id + "/category")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(update)))
+                        .content(objectMapper.writeValueAsString(update))))
                 .andExpect(status().isOk());
         assertEquals("Utilities", budgetEntryRepository.findById(id).orElseThrow().getCategory());
 
-        mockMvc.perform(delete("/api/budget/entries/" + id).with(csrf()))
+        mockMvc.perform(withCsrf(delete("/api/budget/entries/" + id)))
                 .andExpect(status().isOk());
         assertTrue(budgetEntryRepository.findById(id).isEmpty());
     }
@@ -103,7 +104,7 @@ class BudgetE2ETest {
     void uploadWithoutN8nReturnsConfigurationMessage() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "files[]", "receipt.png", MediaType.IMAGE_PNG_VALUE, new byte[]{1, 2, 3});
-        mockMvc.perform(multipart("/api/budget/upload").file(file).with(csrf()))
+        mockMvc.perform(withCsrf(multipart("/api/budget/upload").file(file)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("Receipt upload is not configured on the server."));
     }
@@ -113,5 +114,12 @@ class BudgetE2ETest {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    // Real cookie + header flow. SecurityMockMvcRequestPostProcessors.csrf() would replace the
+    // CsrfFilter's token repository in the shared test context and break CSRF for later test classes.
+    private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request) throws Exception {
+        Cookie token = mockMvc.perform(get("/user/status")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        return request.cookie(token).header("X-CSRF-TOKEN", token.getValue());
     }
 }
