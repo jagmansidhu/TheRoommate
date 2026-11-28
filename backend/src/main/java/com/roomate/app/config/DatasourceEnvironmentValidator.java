@@ -7,7 +7,6 @@ import org.springframework.core.env.PropertySource;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Fails startup when the database variables are half-set.
@@ -16,21 +15,25 @@ import java.util.Map;
  * POSTGRESQL_HOST next to the new PG* variables would silently pair the old host with the new password, and a blank
  * POSTGRESQL_PASSWORD would count as set. So if any POSTGRESQL_* variable exists, all five must be present and
  * non-blank; with none of them, the PG* variables are used and every one that is present must be non-blank.
- * Only runs when spring.datasource.url is the application.yml template (tests and explicit URLs are left alone).
+ * Names are looked up through the Environment, so OS variables, -D system properties, SPRING_APPLICATION_JSON and
+ * command-line args are all checked, matching how the application.yml placeholders resolve.
+ * Only runs when spring.datasource.url is the application.yml template (tests and explicit URLs are left alone);
+ * DatasourceEnvironmentValidatorTest loads the real application.yml to keep TEMPLATE_MARKER in step with it.
  */
 public class DatasourceEnvironmentValidator implements EnvironmentPostProcessor {
 
     static final List<String> POSTGRESQL_VARS = List.of(
             "POSTGRESQL_HOST", "POSTGRESQL_PORT", "POSTGRESQL_DATABASE", "POSTGRESQL_USERNAME", "POSTGRESQL_PASSWORD");
     static final List<String> PG_VARS = List.of("PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD");
+    /** Present in application.yml's raw spring.datasource.url template. */
+    static final String TEMPLATE_MARKER = "${POSTGRESQL_HOST";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         if (!usesTemplateUrl(environment)) {
             return;
         }
-        Map<String, Object> env = environment.getSystemEnvironment();
-        List<String> problems = problems(name -> env.get(name) == null ? null : env.get(name).toString());
+        List<String> problems = problems(environment::getProperty);
         if (!problems.isEmpty()) {
             throw new IllegalStateException("Invalid database environment: " + String.join("; ", problems));
         }
@@ -76,11 +79,11 @@ public class DatasourceEnvironmentValidator implements EnvironmentPostProcessor 
         return problems;
     }
 
-    private static boolean usesTemplateUrl(ConfigurableEnvironment environment) {
+    static boolean usesTemplateUrl(ConfigurableEnvironment environment) {
         for (PropertySource<?> source : environment.getPropertySources()) {
             Object raw = source.getProperty("spring.datasource.url");
             if (raw != null) {
-                return raw.toString().contains("${POSTGRESQL_HOST");
+                return raw.toString().contains(TEMPLATE_MARKER);
             }
         }
         return false;
