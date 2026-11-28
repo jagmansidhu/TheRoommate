@@ -1,47 +1,36 @@
 package com.roomate.app.config;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
 import org.springframework.cache.support.SimpleCacheManager;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CacheConfigTest {
 
-    /** A clock the test moves forward by hand. */
-    private static final class MutableClock extends Clock {
-        private Instant now = Instant.parse("2026-01-01T00:00:00Z");
+    /** A ticker the test moves forward by hand. */
+    private static final class FakeTicker implements Ticker {
+        private final AtomicLong nanos = new AtomicLong();
 
         void advance(Duration d) {
-            now = now.plus(d);
+            nanos.addAndGet(d.toNanos());
         }
 
         @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
+        public long read() {
+            return nanos.get();
         }
     }
 
-    private final MutableClock clock = new MutableClock();
+    private final FakeTicker ticker = new FakeTicker();
 
     private SimpleCacheManager manager() {
-        SimpleCacheManager manager = CacheConfig.cacheManager(clock);
+        SimpleCacheManager manager = CacheConfig.cacheManager(ticker);
         manager.initializeCaches();
         return manager;
     }
@@ -49,7 +38,7 @@ class CacheConfigTest {
     @Test
     void registersTheCachesUsedByServices() {
         assertTrue(manager().getCacheNames()
-                .containsAll(java.util.List.of("roomChores", "roomUtilities", "userChores", "userUtilities")));
+                .containsAll(List.of("roomChores", "roomUtilities", "userChores", "userUtilities")));
     }
 
     @Test
@@ -95,28 +84,26 @@ class CacheConfigTest {
         room.put("k", "room");
         user.put("k", "user");
 
-        clock.advance(Duration.ofSeconds(59));
+        ticker.advance(Duration.ofSeconds(59));
         assertNotNull(room.get("k"));
         assertNotNull(user.get("k"));
 
-        clock.advance(Duration.ofSeconds(1));
+        ticker.advance(Duration.ofSeconds(1));
         assertNotNull(room.get("k"));
         assertNull(user.get("k"));
 
-        clock.advance(Duration.ofMinutes(1));
+        ticker.advance(Duration.ofMinutes(1));
         assertNull(room.get("k"));
     }
 
     @Test
     void sizeNeverExceedsMaxEntries() {
-        CacheConfig.ExpiringInMemoryCache cache =
-                new CacheConfig.ExpiringInMemoryCache("bounded", Duration.ofMinutes(1), clock, 3);
+        CacheConfig.NullIgnoringCaffeineCache cache =
+                CacheConfig.cache("bounded", Duration.ofMinutes(1), ticker, 3);
         for (int i = 0; i < 10; i++) {
-            clock.advance(Duration.ofMillis(1));
             cache.put(i, i);
         }
-        assertEquals(3, cache.size());
-        assertNotNull(cache.get(9));
-        assertNull(cache.get(0));
+        cache.getNativeCache().cleanUp();
+        assertTrue(cache.getNativeCache().estimatedSize() <= 3);
     }
 }

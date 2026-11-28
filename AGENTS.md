@@ -42,8 +42,8 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
 
 ## Integrations and Operational Notes
 - **Security**: CSRF is currently disabled (see Auth section above); rate limiting is in-memory Bucket4j.
-- Rate limiting is `RateLimitingFilter`: per client IP (first `X-Forwarded-For` value, else remote address), 5 req/min on `/user/login|register|verify`, 100 req/min elsewhere, `/actuator` skipped. Toggle with `app.rate-limit.enabled` (`RATE_LIMIT_ENABLED`); the test profile turns it off.
-- Spring Cache (`CacheConfig`) is in-memory, bounded, and per instance: `roomChores`/`roomUtilities` (2 min TTL), `userChores`/`userUtilities` (1 min TTL). Cache names must match the `@Cacheable`/`@CacheEvict` names in `ChoreServiceImplt` and `UtilityServiceImplt`.
+- Rate limiting is `RateLimitingFilter`: per client IP (rightmost `X-Forwarded-For` entry past private/loopback/CGNAT/ULA proxy hops, else remote address; buckets in a Caffeine cache capped at 10,000 with 2 min idle expiry), 5 req/min on `/user/login|register|verify`, 100 req/min elsewhere, `/actuator` skipped. Toggle with `app.rate-limit.enabled` (`RATE_LIMIT_ENABLED`); the test profile turns it off.
+- Spring Cache (`CacheConfig`) is Caffeine-backed, bounded (1,000 entries per cache), and per instance: `roomChores`/`roomUtilities` (2 min TTL), `userChores`/`userUtilities` (1 min TTL). Cache names must match the `@Cacheable`/`@CacheEvict` names in `ChoreServiceImplt` and `UtilityServiceImplt`.
 - Email invite/verification relies on SMTP env vars (`EMAIL_*`) via `RoomInviteMailSender` and `UserServiceImplementation`.
 - **Single Postgres**: core and budget tables (`receipt_data`, `receipt_storage`, `user_budgets`) share one database and Spring Boot's auto-configured datasource and transaction manager. If n8n is reattached it must write to this same database; keep schemas in sync manually until Flyway is enabled.
 - **n8n** (optional): `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_TOKEN` env vars wire the receipt-parser flow. When unset, `POST /api/budget/upload` returns 400 with a message. Frontend uses `REACT_APP_N8N_WEBHOOK_URL` at build time.

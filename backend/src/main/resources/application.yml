@@ -7,9 +7,10 @@ spring:
     active: ${ACTIVE_PROFILE:dev}
   datasource:
     # POSTGRESQL_* wins; otherwise Railway's Postgres PG* variables are used.
-    url: jdbc:postgresql://${POSTGRESQL_HOST:${PGHOST:localhost}}:${POSTGRESQL_PORT:${PGPORT:5432}}/${POSTGRESQL_DATABASE:${PGDATABASE:daroomate}}
+    # Host and password have no default, so a missing variable fails startup and names itself.
+    url: jdbc:postgresql://${POSTGRESQL_HOST:${PGHOST}}:${POSTGRESQL_PORT:${PGPORT:5432}}/${POSTGRESQL_DATABASE:${PGDATABASE:daroomate}}
     username: ${POSTGRESQL_USERNAME:${PGUSER:postgres}}
-    password: ${POSTGRESQL_PASSWORD:${PGPASSWORD:}}
+    password: ${POSTGRESQL_PASSWORD:${PGPASSWORD}}
   flyway:
     enabled: false
     locations: classpath:db/migration

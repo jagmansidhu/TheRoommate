@@ -11,6 +11,8 @@ import com.roomate.app.repository.budget.BudgetEntryRepository;
 import com.roomate.app.repository.budget.ReceiptStorageRepository;
 import com.roomate.app.repository.budget.UserBudgetRepository;
 import com.roomate.app.service.BudgetService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
@@ -36,6 +38,7 @@ import java.util.stream.Collectors;
 @Service
 public class BudgetServiceImpl implements BudgetService {
 
+    private static final Logger log = LoggerFactory.getLogger(BudgetServiceImpl.class);
     private static final ZoneId BUDGET_ZONE = ZoneId.of("UTC");
 
     @Value("${n8n.webhook.url:}")
@@ -232,7 +235,9 @@ public class BudgetServiceImpl implements BudgetService {
         } catch (UserApiError e) {
             throw e;
         } catch (Exception e) {
-            throw new UserApiError("Failed to forward receipts to processing service: " + e.getMessage());
+            // The exception text can include the internal webhook URL; keep it in the server log only.
+            log.error("Failed to forward receipts to n8n", e);
+            throw new UserApiError("Failed to forward receipts to processing service.");
         }
     }
 }

@@ -111,7 +111,7 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 1. Create a Railway project and add a **GitHub** source pointing to `backend/`.
 2. Add one **PostgreSQL** service. It holds the core tables and the budget tables.
-3. Point the backend at it. Either reference Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables on the backend service, or set the `POSTGRESQL_*` variables. `POSTGRESQL_*` wins when both are set.
+3. Point the backend at it. Either reference Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables on the backend service, or set the `POSTGRESQL_*` variables. `POSTGRESQL_*` wins when both are set, one variable at a time, so when switching to the `PG*` references delete every old `POSTGRESQL_*` variable. Otherwise a leftover host or user is paired with the new password. The host and password have no default: if neither form is set, startup fails with an error naming the missing variable.
 4. Set the other required environment variables (see table below). Do not set `PORT`; Railway injects it and Spring Boot listens on it.
 5. Railway reads `backend/railway.json` automatically and builds with `backend/Dockerfile`.
 6. Health check: `GET /actuator/health/liveness` (timeout 60 s).
@@ -226,7 +226,11 @@ Workflows in `.github/workflows/`:
   database as the backend (`receipt_data`, `receipt_storage`, `user_budgets`). Keep schemas in sync
   manually until a migration tool is added.
 - **Per-instance limits and caches:** Rate-limit buckets and cache entries are held in memory.
-  With more than one backend replica, each replica counts and caches on its own. Client IPs
-  come from the first `X-Forwarded-For` value.
+  With more than one backend replica, each replica counts and caches on its own.
+- **Client IP for rate limiting:** `X-Forwarded-For` is read from the right, skipping only hops on
+  private, loopback, carrier-grade NAT (`100.64.0.0/10`) or IPv6 unique-local addresses. The first public
+  address is the client; anything a client puts further left is ignored. If a proxy reaches the backend
+  from a public address (for example nginx calling the backend's public URL), that proxy's address is
+  what gets limited, so all users behind it share one bucket.
 - **DataSeeder:** May auto-insert test data in `dev` profile environments.
   Check for duplicate-looking entries when debugging.
