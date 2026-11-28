@@ -75,7 +75,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public List<BudgetEntryDto> getEntries(String email) {
         return budgetEntryRepository.findByUserIdOrderBySubmittedAtDesc(email).stream()
                 .map(this::mapToDto)
@@ -95,7 +95,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public List<BudgetEntryDto> getEntriesByMonth(String email, int year, int month) {
         return entriesSubmittedInMonth(email, year, month).stream()
                 .map(this::mapToDto)
@@ -103,7 +103,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public BudgetStatsDto getStats(String email, int year, int month) {
         List<BudgetEntryEntity> entries = entriesSubmittedInMonth(email, year, month);
 
@@ -127,7 +127,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public BudgetEntryDto createEntry(String email, CreateBudgetEntryRequest request) {
         BudgetEntryEntity entity = new BudgetEntryEntity(
                 email,
@@ -142,7 +142,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public void updateEntryCategory(UUID entryId, String email, String newCategory) {
         BudgetEntryEntity entity = budgetEntryRepository.findById(entryId)
                 .orElseThrow(() -> new UserApiError("Entry not found"));
@@ -156,7 +156,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public void deleteEntry(UUID entryId, String email) {
         BudgetEntryEntity entity = budgetEntryRepository.findById(entryId)
                 .orElseThrow(() -> new UserApiError("Entry not found"));
@@ -169,7 +169,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public BudgetSettingsDto getBudgetSettings(String email) {
         BudgetSettingsDto dto = new BudgetSettingsDto();
         dto.monthlyBudget = userBudgetRepository.findByUserId(email)
@@ -179,7 +179,7 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
-    @Transactional("budgetTransactionManager")
+    @Transactional
     public void setBudgetSettings(String email, BudgetSettingsDto settings) {
         UserBudgetEntity entity = userBudgetRepository.findByUserId(email)
                 .orElse(new UserBudgetEntity(email, settings.monthlyBudget));

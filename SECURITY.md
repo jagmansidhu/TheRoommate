@@ -181,8 +181,10 @@ Update in `SecurityConfig.java` for production domain.
 
 ### Rate Limiting
 
-- Implemented with Bucket4j + Redis
-- Fail-open pattern (continues without rate limiting if Redis is down)
+- Implemented with in-memory Bucket4j buckets per client IP (5 req/min on auth endpoints, 100 req/min elsewhere)
+- The client IP is the first `X-Forwarded-For` value, falling back to the remote address
+- Buckets are per backend instance and bounded in number; idle buckets are dropped
+- Can be turned off with `RATE_LIMIT_ENABLED=false` (the test profile does this)
 - Configure limits in `RateLimitingFilter.java`
 
 ## Security Checklist for Pull Requests

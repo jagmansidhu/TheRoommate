@@ -1,64 +1,56 @@
 package com.roomate.app.config.security;
 
 import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.BucketConfiguration;
-import io.github.bucket4j.distributed.proxy.ProxyManager;
+import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.function.Supplier;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Rate limiting filter — distributed via Redis when available, fail-open otherwise.
+ * Per-client-IP rate limiting held in memory on this backend instance.
  *
- * Limits (per IP, shared across all pods):
+ * Limits:
  *   - Auth endpoints (/user/login, /user/register, /user/verify): 5 req/min
  *   - General endpoints: 100 req/min
  *
- * If the Redis ProxyManager is null (Redis unreachable at startup) all requests are allowed
- * through and a warning is logged so the API stays up.
+ * Buckets idle for longer than a refill window are dropped once the map fills up, so memory stays bounded.
  */
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitingFilter.class);
 
-    // Injected as optional — null when Redis was unavailable at startup
-    private final ProxyManager<String> proxyManager;
+    static final int AUTH_LIMIT_PER_MINUTE = 5;
+    static final int GENERAL_LIMIT_PER_MINUTE = 100;
+    static final int MAX_BUCKETS = 10_000;
+    private static final long IDLE_EVICTION_MILLIS = Duration.ofMinutes(2).toMillis();
 
-    private final Supplier<BucketConfiguration> authBucketConfig;
-    private final Supplier<BucketConfiguration> generalBucketConfig;
+    private static final class BucketEntry {
+        final Bucket bucket;
+        volatile long lastAccessMillis;
 
-    // @Autowired(required = false) so Spring doesn't fail if rateLimitProxyManager bean is null
-    public RateLimitingFilter(@Autowired(required = false) @Nullable ProxyManager<String> proxyManager) {
-        this.proxyManager = proxyManager;
+        BucketEntry(Bucket bucket, long now) {
+            this.bucket = bucket;
+            this.lastAccessMillis = now;
+        }
+    }
 
-        // Auth: 5 requests per minute per IP
-        this.authBucketConfig = () -> BucketConfiguration.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(5)
-                        .refillIntervally(5, Duration.ofMinutes(1))
-                        .build())
-                .build();
+    private final boolean enabled;
+    private final ConcurrentHashMap<String, BucketEntry> buckets = new ConcurrentHashMap<>();
 
-        // General: 100 requests per minute per IP
-        this.generalBucketConfig = () -> BucketConfiguration.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(100)
-                        .refillIntervally(100, Duration.ofMinutes(1))
-                        .build())
-                .build();
+    public RateLimitingFilter(@Value("${app.rate-limit.enabled:true}") boolean enabled) {
+        this.enabled = enabled;
     }
 
     @Override
@@ -67,39 +59,57 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                                     FilterChain chain)
             throws ServletException, IOException {
 
-        // Fail-open: if Redis wasn't available at startup, skip rate limiting
-        if (proxyManager == null) {
+        if (!enabled) {
             chain.doFilter(request, response);
             return;
         }
 
-        String clientIp = getClientIP(request);
-        String path = request.getRequestURI();
+        boolean isAuth = isAuthEndpoint(request.getRequestURI());
+        String bucketKey = (isAuth ? "auth:" : "general:") + getClientIP(request);
 
-        boolean isAuth = isAuthEndpoint(path);
-        // Namespace Redis keys by type to keep auth and general counters separate
-        String bucketKey = (isAuth ? "rate:auth:" : "rate:general:") + clientIp;
-        Supplier<BucketConfiguration> configSupplier = isAuth ? authBucketConfig : generalBucketConfig;
-
-        try {
-            boolean allowed = proxyManager
-                    .builder()
-                    .build(bucketKey, configSupplier)
-                    .tryConsume(1);
-
-            if (allowed) {
-                chain.doFilter(request, response);
-            } else {
-                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.setContentType("application/json");
-                response.getWriter().write(
-                        "{\"error\":\"Too many requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}");
-            }
-        } catch (Exception e) {
-            // Redis error mid-request — fail open
-            log.warn("Rate limiter error for IP {}, allowing request: {}", clientIp, e.getMessage());
+        if (resolveBucket(bucketKey, isAuth).tryConsume(1)) {
             chain.doFilter(request, response);
+        } else {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType("application/json");
+            response.getWriter().write(
+                    "{\"error\":\"Too many requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}");
         }
+    }
+
+    private Bucket resolveBucket(String key, boolean isAuth) {
+        long now = System.currentTimeMillis();
+        BucketEntry entry = buckets.get(key);
+        if (entry == null) {
+            if (buckets.size() >= MAX_BUCKETS) {
+                evictIdle(now);
+            }
+            entry = buckets.computeIfAbsent(key, k -> new BucketEntry(newBucket(isAuth), now));
+        }
+        entry.lastAccessMillis = now;
+        return entry.bucket;
+    }
+
+    private void evictIdle(long now) {
+        buckets.entrySet().removeIf(e -> now - e.getValue().lastAccessMillis > IDLE_EVICTION_MILLIS);
+        if (buckets.size() >= MAX_BUCKETS) {
+            log.warn("Rate limiter holds {} active clients; resetting all buckets", buckets.size());
+            buckets.clear();
+        }
+    }
+
+    private static Bucket newBucket(boolean isAuth) {
+        int limit = isAuth ? AUTH_LIMIT_PER_MINUTE : GENERAL_LIMIT_PER_MINUTE;
+        return Bucket.builder()
+                .addLimit(Bandwidth.builder()
+                        .capacity(limit)
+                        .refillIntervally(limit, Duration.ofMinutes(1))
+                        .build())
+                .build();
+    }
+
+    int bucketCount() {
+        return buckets.size();
     }
 
     private boolean isAuthEndpoint(String path) {
@@ -108,7 +118,15 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 path.startsWith("/user/verify");
     }
 
-    private String getClientIP(HttpServletRequest request) {
+    /** Railway's edge and the frontend nginx proxy put the original client first in X-Forwarded-For. */
+    static String getClientIP(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null) {
+            String first = forwarded.split(",", 2)[0].trim();
+            if (!first.isEmpty()) {
+                return first;
+            }
+        }
         return request.getRemoteAddr();
     }
 

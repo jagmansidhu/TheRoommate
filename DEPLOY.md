@@ -7,18 +7,17 @@ Covers every way to run TheRoommate — local bare-metal, local Docker stack, an
 ## Architecture overview
 
 ```
-Browser / SPA (React + nginx)
-        │  HTTPS
-        ▼
-Spring Boot API (port 8085)
-   ├── JWT cookie auth  ──────►  Primary PostgreSQL DB  (daroomate)
-   ├── Redis            ──────►  Rate limiting + caching (Bucket4j / Spring Cache)
-   ├── SMTP             ──────►  Email invites / verification
-   └── Budget DB calls  ──────►  Budget PostgreSQL DB    (daroomate_budget)
-                                         ▲
-                                     n8n webhook
-                               (receipt-parser AI flow)
+Browser
+   │  HTTPS
+   ▼
+frontend (React SPA + nginx)  ── proxies /api and /user ──►  backend (Spring Boot, $PORT)
+                                                               ├── PostgreSQL (one DB: core + budget tables)
+                                                               ├── In-memory rate limiting (Bucket4j) + caching (Spring Cache)
+                                                               ├── SMTP (optional) ──► email invites / verification
+                                                               └── n8n webhook (optional) ──► receipt parsing
 ```
+
+Rate-limit buckets and cache entries live in each backend instance's memory. No Redis is needed.
 
 **Railway services in production**
 
@@ -26,10 +25,9 @@ Spring Boot API (port 8085)
 |---------|-------|-------|
 | `backend` | `backend/Dockerfile` | Spring Boot fat-JAR, Java 21 |
 | `frontend` | `frontend/Dockerfile` | React CRA build served by nginx |
-| `postgres` (primary) | Railway managed PostgreSQL | DB name `daroomate` |
-| `postgres` (budget) | Railway managed PostgreSQL | DB name `daroomate_budget`, shared with n8n |
-| `redis` | Railway managed Redis | Rate limiting + Spring Cache |
-| `n8n` | Railway managed n8n | Receipt-parsing AI workflow |
+| `postgres` | Railway managed PostgreSQL | Single DB for all tables, including budget (`receipt_data`, `receipt_storage`, `user_budgets`) |
+
+n8n is optional. Without `N8N_WEBHOOK_URL`, `POST /api/budget/upload` returns `400` with "Receipt upload is not configured on the server." Everything else in the budget page still works.
 
 ---
 
@@ -38,8 +36,7 @@ Spring Boot API (port 8085)
 ### Prerequisites
 - Java 21 (temurin recommended)
 - Node.js >= 20
-- PostgreSQL 17 running locally (two databases: `daroomate` and `daroomate_budget`)
-- Redis running locally on port 6379
+- PostgreSQL 17 running locally (one database: `daroomate`)
 
 ### Backend
 
@@ -51,13 +48,7 @@ export POSTGRESQL_PORT=5432
 export POSTGRESQL_DATABASE=daroomate
 export POSTGRESQL_USERNAME=postgres
 export POSTGRESQL_PASSWORD=password
-export BUDGET_DB_HOST=localhost
-export BUDGET_DB_PORT=5432
-export BUDGET_DB_NAME=daroomate_budget
-export BUDGET_DB_USERNAME=postgres
-export BUDGET_DB_PASSWORD=password
 export JWT_KEY=your-super-secret-key-at-least-32-chars
-export REDIS_URL=redis://localhost:6379
 export CORS_ALLOWED_ORIGINS=http://localhost:3000
 
 mvn spring-boot:run
@@ -80,7 +71,7 @@ npm start
 
 ## 2 — Local: Docker stack (mirrors production)
 
-The [`backend/docker-compose.yml`](backend/docker-compose.yml) spins up the API, two Postgres instances, and Redis.
+The [`backend/docker-compose.yml`](backend/docker-compose.yml) spins up the API and one Postgres instance.
 The compose file lives in `backend/` — **you must `cd backend` first**, it will not work from the repo root.
 Source code is **volume-mounted** so Spring Boot DevTools auto-restarts on `.java` changes (~3–5 s, no image rebuild).
 
@@ -103,9 +94,7 @@ docker compose down -v
 | Port (host) | Service |
 |-------------|---------|
 | `8085` | Spring Boot API |
-| `5433` | Primary PostgreSQL (daroomate) |
-| `5434` | Budget PostgreSQL (daroomate_budget) |
-| `6379` | Redis |
+| `5433` | PostgreSQL (daroomate) |
 
 Frontend is **not** part of the compose file; run it separately with `npm start` in `frontend/`.
 
@@ -121,12 +110,11 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 ### Backend deployment
 
 1. Create a Railway project and add a **GitHub** source pointing to `backend/`.
-2. Add a **PostgreSQL** plugin — this becomes the primary DB.
-3. Add a second **PostgreSQL** plugin — this becomes the budget DB (shared with n8n if used).
-4. Add a **Redis** plugin.
-5. Set all required environment variables (see table below).
-6. Railway reads `backend/railway.json` automatically and builds with `backend/Dockerfile`.
-7. Health check: `GET /actuator/health/liveness` (timeout 60 s).
+2. Add one **PostgreSQL** service. It holds the core tables and the budget tables.
+3. Point the backend at it. Either reference Railway's `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` variables on the backend service, or set the `POSTGRESQL_*` variables. `POSTGRESQL_*` wins when both are set.
+4. Set the other required environment variables (see table below). Do not set `PORT`; Railway injects it and Spring Boot listens on it.
+5. Railway reads `backend/railway.json` automatically and builds with `backend/Dockerfile`.
+6. Health check: `GET /actuator/health/liveness` (timeout 60 s).
 
 ### Frontend deployment
 
@@ -145,18 +133,12 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 | Variable | Example | Description |
 |----------|---------|-------------|
-| `POSTGRESQL_HOST` | `postgres.railway.internal` | Primary DB host |
-| `POSTGRESQL_PORT` | `5432` | Primary DB port |
-| `POSTGRESQL_DATABASE` | `daroomate` | Primary DB name |
-| `POSTGRESQL_USERNAME` | `postgres` | Primary DB user |
-| `POSTGRESQL_PASSWORD` | `...` | Primary DB password |
-| `BUDGET_DB_HOST` | `budget-postgres.railway.internal` | Budget DB host |
-| `BUDGET_DB_PORT` | `5432` | Budget DB port |
-| `BUDGET_DB_NAME` | `daroomate_budget` | Budget DB name |
-| `BUDGET_DB_USERNAME` | `postgres` | Budget DB user |
-| `BUDGET_DB_PASSWORD` | `...` | Budget DB password |
+| `POSTGRESQL_HOST` (or `PGHOST`) | `postgres.railway.internal` | DB host |
+| `POSTGRESQL_PORT` (or `PGPORT`) | `5432` | DB port |
+| `POSTGRESQL_DATABASE` (or `PGDATABASE`) | `daroomate` | DB name |
+| `POSTGRESQL_USERNAME` (or `PGUSER`) | `postgres` | DB user |
+| `POSTGRESQL_PASSWORD` (or `PGPASSWORD`) | `...` | DB password |
 | `JWT_KEY` | `<>=32 random chars>` | JWT signing secret — never reuse across envs |
-| `REDIS_URL` | `redis://redis.railway.internal:6379` | Redis connection URL |
 | `CORS_ALLOWED_ORIGINS` | `https://yourfrontend.up.railway.app` | Comma-separated allowed origins |
 
 ### Backend (optional)
@@ -164,7 +146,9 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ACTIVE_PROFILE` | `dev` | Spring profile (`dev` / `prod`) |
-| `CONTAINER_PORT` | `8085` | HTTP port the JVM listens on |
+| `PORT` | *(injected by Railway)* | HTTP port the JVM listens on |
+| `CONTAINER_PORT` | `8085` | Port used when `PORT` is unset (Docker Compose) |
+| `RATE_LIMIT_ENABLED` | `true` | Turns the in-memory rate limiter on or off |
 | `EMAIL_HOST` | *(empty)* | SMTP host |
 | `EMAIL_PORT` | `25` | SMTP port |
 | `EMAIL_ID` | *(empty)* | SMTP sender address |
@@ -238,7 +222,11 @@ Workflows in `.github/workflows/`:
   live in the filter chain. Re-enable before going to production.
 - **WebSocket chat:** `WebSocketConfig.java` is commented out; `Message.jsx` is a placeholder.
   Chat is scaffolded but not functional.
-- **Budget DB shared with n8n:** Both the Spring Boot backend and n8n read/write
-  `daroomate_budget`. Keep schemas in sync manually until a migration tool is added.
+- **Budget tables and n8n:** If n8n is attached again, it must write to the same PostgreSQL
+  database as the backend (`receipt_data`, `receipt_storage`, `user_budgets`). Keep schemas in sync
+  manually until a migration tool is added.
+- **Per-instance limits and caches:** Rate-limit buckets and cache entries are held in memory.
+  With more than one backend replica, each replica counts and caches on its own. Client IPs
+  come from the first `X-Forwarded-For` value.
 - **DataSeeder:** May auto-insert test data in `dev` profile environments.
   Check for duplicate-looking entries when debugging.

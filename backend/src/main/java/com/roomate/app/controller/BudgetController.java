@@ -126,7 +126,7 @@ public class BudgetController {
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<Void> uploadReceipts(
+    public ResponseEntity<?> uploadReceipts(
             @RequestParam("files[]") List<MultipartFile> files,
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
@@ -134,7 +134,7 @@ public class BudgetController {
             budgetService.uploadReceipts(email, files);
             return ResponseEntity.ok().build();
         } catch (UserApiError e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }

@@ -34,9 +34,8 @@ The n8n receipt parser automatically reads images of receipts and updates the pe
 |-------|-----------|
 | Backend | Java 21 — Spring Boot 3.4 |
 | Frontend | React 19 (CRA), served by nginx |
-| Primary DB | PostgreSQL 17 (`daroomate`) |
-| Budget DB | PostgreSQL 17 (`daroomate_budget`) — shared with n8n |
-| Caching / Rate limiting | Redis 7 + Spring Cache (Bucket4j) |
+| Database | PostgreSQL 17 (`daroomate`), one database for core and budget tables |
+| Caching / Rate limiting | In-memory Spring Cache + Bucket4j (no Redis) |
 | Auth | JWT (JJWT 0.12), HttpOnly cookie, stateless |
 | Email | Spring Mail + SMTP |
 | Hosting | Railway (backend + frontend as separate services) |
@@ -76,7 +75,7 @@ TheRoommate/
 │   ├── src/          Java source (controller → service → repository → entities)
 │   ├── Dockerfile    Production multi-stage build (eclipse-temurin:21-jre-alpine)
 │   ├── Dockerfile.dev Dev image with DevTools + source volume mount
-│   ├── docker-compose.yml  Local stack (API + 2× Postgres + Redis)
+│   ├── docker-compose.yml  Local stack (API + Postgres)
 │   └── railway.json  Railway deployment config
 ├── frontend/         React SPA
 │   ├── src/          JSX source, components, pages
