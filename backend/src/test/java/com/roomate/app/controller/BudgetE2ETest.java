@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Budget tables live in the single primary datasource; no Redis or second database is involved. */
+/** Budget tables live in the single primary datasource. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

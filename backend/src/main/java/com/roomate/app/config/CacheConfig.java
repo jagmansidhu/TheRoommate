@@ -51,7 +51,7 @@ public class CacheConfig {
                 .build());
     }
 
-    /** Null values are never stored, matching the old Redis cache's disableCachingNullValues(). */
+    /** Null values are never stored. */
     static final class NullIgnoringCaffeineCache extends CaffeineCache {
 
         NullIgnoringCaffeineCache(String name, com.github.benmanes.caffeine.cache.Cache<Object, Object> cache) {
