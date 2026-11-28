@@ -181,8 +181,10 @@ Update in `SecurityConfig.java` for production domain.
 
 ### Rate Limiting
 
-- Implemented with Bucket4j + Redis
-- Fail-open pattern (continues without rate limiting if Redis is down)
+- Implemented with in-memory Bucket4j buckets per client IP (5 req/min on auth endpoints, 100 req/min elsewhere)
+- The client IP is the rightmost `X-Forwarded-For` entry that is not a private/loopback/CGNAT/IPv6 unique-local proxy hop; client-supplied entries to its left are ignored. Requests from public addresses use the remote address directly
+- Buckets are per backend instance in a Caffeine cache capped at 10,000 entries; buckets idle for 2 minutes expire, and at the cap Caffeine evicts individual entries rather than resetting everyone
+- Can be turned off with `RATE_LIMIT_ENABLED=false` (the test profile does this)
 - Configure limits in `RateLimitingFilter.java`
 
 ## Security Checklist for Pull Requests

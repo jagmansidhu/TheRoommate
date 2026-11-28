@@ -62,7 +62,7 @@ mkdir -p "$RUN_DIR"
 if api_is_ours; then
   echo "API already usable at $API_URL."
 else
-  for port in 18085 15433 15434 16379; do
+  for port in 18085 15433; do
     if port_busy "$port"; then
       echo "Port $port is already in use. Refusing to start a second stack." >&2
       exit 1

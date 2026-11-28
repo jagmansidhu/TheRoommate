@@ -1,63 +1,64 @@
 package com.roomate.app.config.security;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.BucketConfiguration;
-import io.github.bucket4j.distributed.proxy.ProxyManager;
+import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.function.Supplier;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
+import java.util.regex.Pattern;
 
 /**
- * Rate limiting filter — distributed via Redis when available, fail-open otherwise.
+ * Per-client-IP rate limiting held in memory on this backend instance.
  *
- * Limits (per IP, shared across all pods):
+ * Limits:
  *   - Auth endpoints (/user/login, /user/register, /user/verify): 5 req/min
  *   - General endpoints: 100 req/min
  *
- * If the Redis ProxyManager is null (Redis unreachable at startup) all requests are allowed
- * through and a warning is logged so the API stays up.
+ * Buckets live in a size-bounded Caffeine cache and expire after two idle minutes (longer than a refill window).
  */
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    private static final Logger log = LoggerFactory.getLogger(RateLimitingFilter.class);
+    static final int AUTH_LIMIT_PER_MINUTE = 5;
+    static final int GENERAL_LIMIT_PER_MINUTE = 100;
+    static final int MAX_BUCKETS = 10_000;
+    static final Duration IDLE_EXPIRY = Duration.ofMinutes(2);
 
-    // Injected as optional — null when Redis was unavailable at startup
-    private final ProxyManager<String> proxyManager;
+    private static final Pattern IPV4 = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}");
+    // Must start with a hex digit or ':' and contain ':' so InetAddress parses it as an IPv6 literal, never a hostname.
+    private static final Pattern IPV6 = Pattern.compile("[0-9a-fA-F:][0-9a-fA-F:.]*");
 
-    private final Supplier<BucketConfiguration> authBucketConfig;
-    private final Supplier<BucketConfiguration> generalBucketConfig;
+    private final boolean enabled;
+    private final Cache<String, Bucket> buckets;
 
-    // @Autowired(required = false) so Spring doesn't fail if rateLimitProxyManager bean is null
-    public RateLimitingFilter(@Autowired(required = false) @Nullable ProxyManager<String> proxyManager) {
-        this.proxyManager = proxyManager;
+    @Autowired
+    public RateLimitingFilter(@Value("${app.rate-limit.enabled:true}") boolean enabled) {
+        this(enabled, MAX_BUCKETS, Ticker.systemTicker(), ForkJoinPool.commonPool());
+    }
 
-        // Auth: 5 requests per minute per IP
-        this.authBucketConfig = () -> BucketConfiguration.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(5)
-                        .refillIntervally(5, Duration.ofMinutes(1))
-                        .build())
-                .build();
-
-        // General: 100 requests per minute per IP
-        this.generalBucketConfig = () -> BucketConfiguration.builder()
-                .addLimit(Bandwidth.builder()
-                        .capacity(100)
-                        .refillIntervally(100, Duration.ofMinutes(1))
-                        .build())
+    RateLimitingFilter(boolean enabled, int maxBuckets, Ticker ticker, Executor executor) {
+        this.enabled = enabled;
+        this.buckets = Caffeine.newBuilder()
+                .maximumSize(maxBuckets)
+                .expireAfterAccess(IDLE_EXPIRY)
+                .ticker(ticker)
+                .executor(executor)
                 .build();
     }
 
@@ -67,39 +68,37 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                                     FilterChain chain)
             throws ServletException, IOException {
 
-        // Fail-open: if Redis wasn't available at startup, skip rate limiting
-        if (proxyManager == null) {
+        if (!enabled) {
             chain.doFilter(request, response);
             return;
         }
 
-        String clientIp = getClientIP(request);
-        String path = request.getRequestURI();
+        boolean isAuth = isAuthEndpoint(request.getRequestURI());
+        String bucketKey = (isAuth ? "auth:" : "general:") + getClientIP(request);
 
-        boolean isAuth = isAuthEndpoint(path);
-        // Namespace Redis keys by type to keep auth and general counters separate
-        String bucketKey = (isAuth ? "rate:auth:" : "rate:general:") + clientIp;
-        Supplier<BucketConfiguration> configSupplier = isAuth ? authBucketConfig : generalBucketConfig;
-
-        try {
-            boolean allowed = proxyManager
-                    .builder()
-                    .build(bucketKey, configSupplier)
-                    .tryConsume(1);
-
-            if (allowed) {
-                chain.doFilter(request, response);
-            } else {
-                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.setContentType("application/json");
-                response.getWriter().write(
-                        "{\"error\":\"Too many requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}");
-            }
-        } catch (Exception e) {
-            // Redis error mid-request — fail open
-            log.warn("Rate limiter error for IP {}, allowing request: {}", clientIp, e.getMessage());
+        if (buckets.get(bucketKey, k -> newBucket(isAuth)).tryConsume(1)) {
             chain.doFilter(request, response);
+        } else {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType("application/json");
+            response.getWriter().write(
+                    "{\"error\":\"Too many requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}");
         }
+    }
+
+    private static Bucket newBucket(boolean isAuth) {
+        int limit = isAuth ? AUTH_LIMIT_PER_MINUTE : GENERAL_LIMIT_PER_MINUTE;
+        return Bucket.builder()
+                .addLimit(Bandwidth.builder()
+                        .capacity(limit)
+                        .refillIntervally(limit, Duration.ofMinutes(1))
+                        .build())
+                .build();
+    }
+
+    long bucketCount() {
+        buckets.cleanUp();
+        return buckets.estimatedSize();
     }
 
     private boolean isAuthEndpoint(String path) {
@@ -108,8 +107,64 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 path.startsWith("/user/verify");
     }
 
-    private String getClientIP(HttpServletRequest request) {
-        return request.getRemoteAddr();
+    /**
+     * The nearest address that is not one of our proxies. Proxies (Railway's edge, the frontend nginx) append to
+     * X-Forwarded-For, so it is read from the right and only past hops on private networks. Entries further left
+     * than the first public address were supplied by the client and are ignored.
+     */
+    static String getClientIP(HttpServletRequest request) {
+        String remote = request.getRemoteAddr();
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded == null || !isTrustedProxy(remote)) {
+            return remote;
+        }
+        String client = remote;
+        String[] hops = forwarded.split(",");
+        for (int i = hops.length - 1; i >= 0; i--) {
+            String hop = hops[i].trim();
+            if (hop.isEmpty()) {
+                continue;
+            }
+            client = hop;
+            if (!isTrustedProxy(hop)) {
+                break;
+            }
+        }
+        return client;
+    }
+
+    /** Loopback, private (RFC 1918), link-local, carrier-grade NAT (100.64.0.0/10) and IPv6 unique-local addresses. */
+    static boolean isTrustedProxy(String ip) {
+        if (ip == null) {
+            return false;
+        }
+        boolean v4 = IPV4.matcher(ip).matches();
+        boolean v6 = !v4 && ip.indexOf(':') >= 0 && IPV6.matcher(ip).matches();
+        if (!v4 && !v6) {
+            return false;
+        }
+        if (v4) {
+            for (String octet : ip.split("\\.")) {
+                if (Integer.parseInt(octet) > 255) {
+                    return false;
+                }
+            }
+        }
+        InetAddress address;
+        try {
+            // Only IP literals reach this point, so no DNS lookup happens.
+            address = InetAddress.getByName(ip);
+        } catch (UnknownHostException | IllegalArgumentException e) {
+            return false;
+        }
+        if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            return (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
+        }
+        return (bytes[0] & 0xFE) == 0xFC;
     }
 
     @Override

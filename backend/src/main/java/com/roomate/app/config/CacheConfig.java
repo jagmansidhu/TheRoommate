@@ -1,85 +1,93 @@
 package com.roomate.app.config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.cache.Cache;
-import org.springframework.cache.annotation.CachingConfigurer;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.cache.support.SimpleCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.cache.RedisCacheConfiguration;
-import org.springframework.data.redis.cache.RedisCacheManager;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.lang.Nullable;
 
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
+import java.util.concurrent.Callable;
 
 /**
- * Application-level caching configuration using Redis.
+ * In-process caching for chores and utilities.
  *
- * Caches frequently accessed chores and utilities data to reduce database load
- * and improve response times from 500-1000ms to <200ms.
- *
- * Fail-open pattern: if Redis is unavailable, requests proceed without caching.
+ * Each backend instance keeps its own bounded Caffeine caches, so entries live only for a short TTL
+ * and @CacheEvict calls clear them on writes.
  */
 @Configuration
 @EnableCaching
-public class CacheConfig implements CachingConfigurer {
+public class CacheConfig {
 
-    private static final Logger log = LoggerFactory.getLogger(CacheConfig.class);
+    static final int MAX_ENTRIES_PER_CACHE = 1_000;
+    static final Duration ROOM_TTL = Duration.ofMinutes(2);
+    static final Duration USER_TTL = Duration.ofMinutes(1);
 
     @Bean
-    public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-        RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
-            .entryTtl(Duration.ofMinutes(2))
-            .disableCachingNullValues();
-
-        Map<String, RedisCacheConfiguration> cacheConfigurations = new HashMap<>();
-
-        // Room-level caches (2min TTL - less frequently changing)
-        cacheConfigurations.put("roomChores", defaultConfig);
-        cacheConfigurations.put("roomUtilities", defaultConfig);
-
-        // User-level caches (1min TTL - more personal, should be fresher)
-        RedisCacheConfiguration userConfig = defaultConfig.entryTtl(Duration.ofMinutes(1));
-        cacheConfigurations.put("userChores", userConfig);
-        cacheConfigurations.put("userUtilities", userConfig);
-
-        return RedisCacheManager.builder(connectionFactory)
-            .cacheDefaults(defaultConfig)
-            .withInitialCacheConfigurations(cacheConfigurations)
-            .build();
+    public CacheManager cacheManager() {
+        return cacheManager(Ticker.systemTicker());
     }
 
-    @Bean
-    @Override
-    public CacheErrorHandler errorHandler() {
-        return new CacheErrorHandler() {
-            @Override
-            public void handleCacheGetError(RuntimeException exception, Cache cache, Object key) {
-                log.warn("Cache GET failed for cache={}, key={}, error={}",
-                    cache.getName(), key, exception.getMessage());
-            }
+    static SimpleCacheManager cacheManager(Ticker ticker) {
+        SimpleCacheManager manager = new SimpleCacheManager();
+        manager.setCaches(List.of(
+                cache("roomChores", ROOM_TTL, ticker, MAX_ENTRIES_PER_CACHE),
+                cache("roomUtilities", ROOM_TTL, ticker, MAX_ENTRIES_PER_CACHE),
+                cache("userChores", USER_TTL, ticker, MAX_ENTRIES_PER_CACHE),
+                cache("userUtilities", USER_TTL, ticker, MAX_ENTRIES_PER_CACHE)));
+        return manager;
+    }
 
-            @Override
-            public void handleCachePutError(RuntimeException exception, Cache cache, Object key, Object value) {
-                log.warn("Cache PUT failed for cache={}, key={}, error={}",
-                    cache.getName(), key, exception.getMessage());
-            }
+    static NullIgnoringCaffeineCache cache(String name, Duration ttl, Ticker ticker, int maxEntries) {
+        return new NullIgnoringCaffeineCache(name, Caffeine.newBuilder()
+                .maximumSize(maxEntries)
+                .expireAfterWrite(ttl)
+                .ticker(ticker)
+                .build());
+    }
 
-            @Override
-            public void handleCacheEvictError(RuntimeException exception, Cache cache, Object key) {
-                log.warn("Cache EVICT failed for cache={}, key={}, error={}",
-                    cache.getName(), key, exception.getMessage());
-            }
+    /** Null values are never stored. */
+    static final class NullIgnoringCaffeineCache extends CaffeineCache {
 
-            @Override
-            public void handleCacheClearError(RuntimeException exception, Cache cache) {
-                log.warn("Cache CLEAR failed for cache={}, error={}",
-                    cache.getName(), exception.getMessage());
+        NullIgnoringCaffeineCache(String name, com.github.benmanes.caffeine.cache.Cache<Object, Object> cache) {
+            super(name, cache, false);
+        }
+
+        @Override
+        public void put(Object key, @Nullable Object value) {
+            if (value == null) {
+                evict(key);
+                return;
             }
-        };
+            super.put(key, value);
+        }
+
+        @Override
+        @Nullable
+        public ValueWrapper putIfAbsent(Object key, @Nullable Object value) {
+            if (value == null) {
+                return get(key);
+            }
+            return super.putIfAbsent(key, value);
+        }
+
+        /** A null from the loader is returned as-is and not cached (Caffeine stores nothing for a null mapping). */
+        @Override
+        @Nullable
+        @SuppressWarnings("unchecked")
+        public <T> T get(Object key, Callable<T> valueLoader) {
+            return (T) getNativeCache().get(key, k -> {
+                try {
+                    return valueLoader.call();
+                } catch (Exception e) {
+                    throw new ValueRetrievalException(key, valueLoader, e);
+                }
+            });
+        }
     }
 }

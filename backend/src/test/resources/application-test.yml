@@ -12,6 +12,10 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # Matches production: native queries use quoted lowercase names such as "room".
+        globally_quoted_identifiers: true
+        # H2 rejects quoted type names such as "uuid" in @Column(columnDefinition = ...).
+        globally_quoted_identifiers_skip_column_definitions: true
 
 # Dummy JWT Secret for testing (must be same length requirement as prod)
 spring.jwt:
@@ -23,3 +27,16 @@ spring.mail.host: localhost
 spring.mail.port: 3025
 spring.mail.username: test
 spring.mail.password: test
+
+app:
+  rate-limit:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    mail:
+      enabled: false
