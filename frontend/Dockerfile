@@ -51,8 +51,11 @@ RUN echo 'pid /tmp/nginx.pid;' > /etc/nginx/nginx.conf && \
     echo '  include /etc/nginx/conf.d/*.conf;' >> /etc/nginx/nginx.conf && \
     echo '}' >> /etc/nginx/nginx.conf
 
-# [SLOW] nginx site config — rarely changes
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# [SLOW] nginx site config template + start script — rarely change.
+# start-nginx.sh renders the template into conf.d on every start, filling in the API URL and DNS resolver.
+COPY nginx.conf /etc/nginx/default.conf.template
+COPY start-nginx.sh /usr/local/bin/start-nginx.sh
+RUN chmod 755 /usr/local/bin/start-nginx.sh
 
 RUN mkdir -p /var/run/nginx /var/cache/nginx /var/log/nginx /tmp && \
     chown -R appuser:appgroup /usr/share/nginx/html /var/cache/nginx /var/log/nginx /etc/nginx/conf.d /var/run/nginx /tmp && \
@@ -63,4 +66,4 @@ COPY --from=build /app/build .
 
 USER appuser
 EXPOSE 80
-CMD ["/bin/sh", "-c", "export PORT=${PORT:-80} && export REACT_APP_BASE_API_URL=${REACT_APP_BASE_API_URL%/} && envsubst '$PORT $REACT_APP_BASE_API_URL' < /etc/nginx/conf.d/default.conf > /tmp/default.conf && mv /tmp/default.conf /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]
+CMD ["/usr/local/bin/start-nginx.sh"]

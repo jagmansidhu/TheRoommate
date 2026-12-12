@@ -39,7 +39,7 @@ USER appuser
 EXPOSE 8085
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-8085}/actuator/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-${CONTAINER_PORT:-8085}}/actuator/health || exit 1
 
-# Railway injects PORT; Spring Boot reads CONTAINER_PORT (default 8085)
+# Railway injects PORT; Spring Boot listens on PORT, then CONTAINER_PORT (default 8085)
 ENTRYPOINT ["java", "-jar", "app.jar"]

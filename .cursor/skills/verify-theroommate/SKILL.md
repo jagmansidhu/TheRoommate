@@ -14,7 +14,7 @@ One verification instance can run beside a normal `docker compose up` because th
 | Web | `http://localhost:3100` |
 | API | `http://localhost:18085` |
 | Compose project | `theroommate-verify` |
-| Containers | `theroommate-verify-api`, `theroommate-verify-db`, `theroommate-verify-budget-db`, `theroommate-verify-redis` |
+| Containers | `theroommate-verify-api`, `theroommate-verify-db` |
 
 Seeded sign-in, written by `DataSeeder` on an empty database: `test1@example.com` / `Test_123!`. The seeder has no `@Profile` gate. The email is the constant in that class, not `TEST_DATA_EMAIL`. The seeded room is `University House`. That user is `HEAD_ROOMMATE` and is the only membership, so `/rooms` redirects into that room.
 

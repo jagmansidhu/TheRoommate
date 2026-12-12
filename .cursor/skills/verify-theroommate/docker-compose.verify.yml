@@ -11,11 +11,3 @@ services:
     container_name: theroommate-verify-db
     ports: !override
       - "15433:5432"
-  budgetdb:
-    container_name: theroommate-verify-budget-db
-    ports: !override
-      - "15434:5432"
-  redis:
-    container_name: theroommate-verify-redis
-    ports: !override
-      - "16379:6379"

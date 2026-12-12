@@ -26,12 +26,6 @@ services:
       - POSTGRESQL_DATABASE=daroomate
       - POSTGRESQL_USERNAME=postgres
       - POSTGRESQL_PASSWORD=password
-      # ── Budget Database ──
-      - BUDGET_DB_HOST=budgetdb
-      - BUDGET_DB_PORT=5432
-      - BUDGET_DB_NAME=daroomate_budget
-      - BUDGET_DB_USERNAME=postgres
-      - BUDGET_DB_PASSWORD=password
       # ── Application ──
       - ACTIVE_PROFILE=dev
       - CONTAINER_PORT=${BACKEND_PORT:-8085}
@@ -41,8 +35,6 @@ services:
       - EMAIL_PORT=${EMAIL_PORT:-25}
       - EMAIL_ID=${EMAIL_ID:-}
       - EMAIL_PASSWORD=${EMAIL_PASSWORD:-}
-      # ── Redis ──
-      - REDIS_URL=redis://redis:6379
       # ── CORS ──
       - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
     volumes:
@@ -52,10 +44,6 @@ services:
     depends_on:
       postgresdb:
         condition: service_healthy
-      budgetdb:
-        condition: service_healthy
-      redis:
-        condition: service_started
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:${BACKEND_PORT:-8085}/actuator/health"]
@@ -85,41 +73,8 @@ services:
     networks:
       - roomate-network
 
-  budgetdb:
-    container_name: roomate-budget-db
-    image: postgres:17.5
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: daroomate_budget
-    ports:
-      - "5434:5432"
-    volumes:
-      - budget_postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - roomate-network
-
-  redis:
-    container_name: roomate-redis
-    image: redis:7.4-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks:
-      - roomate-network
-
 volumes:
   postgres_data:
-  budget_postgres_data:
 
 networks:
   roomate-network:

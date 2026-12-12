@@ -5,15 +5,12 @@ spring:
     secret: ${JWT_KEY}
   profiles:
     active: ${ACTIVE_PROFILE:dev}
-  data:
-    redis:
-      url: ${REDIS_URL:redis://localhost:6379}
-      repositories:
-        enabled: false
   datasource:
-    url: jdbc:postgresql://${POSTGRESQL_HOST}:${POSTGRESQL_PORT}/${POSTGRESQL_DATABASE}
-    username: ${POSTGRESQL_USERNAME}
-    password: ${POSTGRESQL_PASSWORD}
+    # Either all five POSTGRESQL_* variables or Railway's PG* variables; DatasourceEnvironmentValidator
+    # rejects partial or blank POSTGRESQL_* sets so the two are never mixed. Only the port has a default.
+    url: jdbc:postgresql://${POSTGRESQL_HOST:${PGHOST}}:${POSTGRESQL_PORT:${PGPORT:5432}}/${POSTGRESQL_DATABASE:${PGDATABASE}}
+    username: ${POSTGRESQL_USERNAME:${PGUSER}}
+    password: ${POSTGRESQL_PASSWORD:${PGPASSWORD}}
   flyway:
     enabled: false
     locations: classpath:db/migration
@@ -64,6 +61,8 @@ spring:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
 
 logging:
   level:
@@ -73,7 +72,8 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %cyan(%logger{36}) - %msg%n"
 
 server:
-  port: ${CONTAINER_PORT:8085}
+  # Railway injects PORT; Docker Compose sets CONTAINER_PORT.
+  port: ${PORT:${CONTAINER_PORT:8085}}
   error:
     path: /user/error
     whitelabel:
@@ -103,12 +103,9 @@ management:
       enabled: true
     readinessState:
       enabled: true
-
-budget:
-  datasource:
-    url: jdbc:postgresql://${BUDGET_DB_HOST}:${BUDGET_DB_PORT}/${BUDGET_DB_NAME}
-    username: ${BUDGET_DB_USERNAME}
-    password: ${BUDGET_DB_PASSWORD}
+    # SMTP is optional; an unreachable mail server must not fail container healthchecks.
+    mail:
+      enabled: false
 
 n8n:
   webhook:
