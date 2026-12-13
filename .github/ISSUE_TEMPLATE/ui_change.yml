@@ -1,0 +1,50 @@
+name: UI / UX & Design Change
+description: Request a visual, layout, or user-flow update with before/after screenshots.
+title: "[UI]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for screen redesigns, copy updates, or user-flow changes. **Before and after screenshots/mockups are strongly encouraged.**
+
+  - type: input
+    id: routes
+    attributes:
+      label: Affected Routes / Pages
+      description: Which URLs or components are impacted?
+      placeholder: e.g., /login, /register, /dashboard (App.jsx, Login.jsx)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Change Description
+      description: What is changing in the user experience or visual design?
+    validations:
+      required: true
+
+  - type: textarea
+    id: before_screenshot
+    attributes:
+      label: Current State (Before) — Screenshot
+      description: Drag & drop or link a screenshot of the current UI.
+      placeholder: "![Before screenshot](drag-and-drop-image-here)"
+
+  - type: textarea
+    id: after_screenshot
+    attributes:
+      label: Proposed State (After) — Screenshot / Mockup
+      description: Drag & drop or link a mockup/wireframe of the proposed UI.
+      placeholder: "![After mockup](drag-and-drop-image-here)"
+
+  - type: checkboxes
+    id: design_checks
+    attributes:
+      label: Design System Checklist
+      options:
+        - label: Matches Living-Paper palette (`#F5F0E8` cream, `#F0EAE0` card, `#C94A1A` orange, `#1E3B2A` green)
+        - label: Uses brand typography (`Fraunces`, `Syne`, `DM Mono`)
+        - label: Responsive on desktop and mobile viewports
+        - label: Accessible keyboard focus and contrast states

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Deployment & Environment Guide
+    url: https://github.com/jagmansidhu/TheRoommate/blob/main/DEPLOY.md
+    about: Check deployment and configuration docs before reporting setup issues.

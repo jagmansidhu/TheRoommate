@@ -1,0 +1,74 @@
+name: Feature / Architecture Request
+description: Propose a new feature, flow change, or architectural update (with optional screenshots/mockups).
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing an improvement to **TheRoommate**! Please include clear goals, affected areas, and screenshots or mockups where helpful.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Briefly describe what you want to add, change, or remove.
+      placeholder: e.g., Remove the Spring Boot backend and turn /login into a client-only interactive demo.
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem / Motivation
+      description: Why are we making this change right now?
+      placeholder: Explain the context, user pain point, or operational reason.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: Proposed Behavior & Scope
+      description: Describe the expected user flow and technical scope.
+      placeholder: |
+        - What should happen when users interact with the app?
+        - Which modules, routes, or services are added, changed, or removed?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Affected Areas
+      description: Select all parts of the repository impacted by this change.
+      options:
+        - label: Frontend UI / Routes (`frontend/src`)
+        - label: Auth / Login / Demo Flow
+        - label: Backend API (`backend/`)
+        - label: Database / Redis / Caching
+        - label: Deployment / Railway / CI Workflows (`.github/workflows`, `DEPLOY.md`)
+        - label: Documentation (`README.md`, `AGENTS.md`)
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Visual Mockups
+      description: Drag & drop images or embed Markdown image links showing current vs. proposed screens.
+      placeholder: |
+        ### Before (Current)
+        ![Current screen](url-or-drag-image-here)
+
+        ### After (Proposed)
+        ![Proposed screen](url-or-drag-image-here)
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete checklist defining when this issue is done.
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
