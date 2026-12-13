@@ -25,16 +25,6 @@ const Login = () => {
                     </p>
                 </div>
 
-                <div className="demo-gate-preview" aria-label="Demo workspace preview">
-                    <p className="demo-gate-meta">You'll sign in as Maya Patel</p>
-                    <ul className="demo-gate-list">
-                        <li><strong>Oak Street</strong> with 3 roommates, rotating chores and equal utility splits</li>
-                        <li><strong>Cedar House</strong>, a weekend place with guest nights on the calendar</li>
-                        <li>A personal budget with this month's spending</li>
-                    </ul>
-                    <p className="demo-gate-meta">Changes save to this browser's local storage only.</p>
-                </div>
-
                 <button type="button" className="btn btn-primary btn-lg w-full" onClick={launchDemo}>
                     Launch Interactive Demo
                 </button>
