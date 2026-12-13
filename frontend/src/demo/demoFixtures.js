@@ -173,6 +173,8 @@ export const createInitialDemoState = (now = new Date()) => {
     };
 
     return {
+        // Local day the seed was dated against; the store re-seeds once this is in the past.
+        seededAt: localIso(now, 0, 0, 0),
         user,
         rooms: [oakStreet, cedarHouse],
         availableRooms: [mapleLoft],

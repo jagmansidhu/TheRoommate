@@ -225,6 +225,11 @@ const Budget = () => {
 
             // Demo Mode parses receipts locally and returns the new entries right away.
             if (res?.data?.demoParsed) {
+                // Entries land in their own month, which may not be the one on screen.
+                (res.data.entries || []).forEach((entry) => {
+                    const d = new Date(entry.paymentDate || entry.submittedAt);
+                    if (!Number.isNaN(d.getTime())) localStorage.removeItem(`budget-${d.getFullYear()}-${d.getMonth() + 1}`);
+                });
                 await loadBudgetData(true);
                 showToast('success', 'Receipt added to your demo budget!');
                 return;

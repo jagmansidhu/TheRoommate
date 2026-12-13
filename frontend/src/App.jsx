@@ -15,7 +15,7 @@ import Calendar from "./component/Calendar";
 import PasswordReset from "./webpages/profileRedirect/PasswordReset";
 import VerifyHandler from "./webpages/VerifyHandler";
 import DemoBanner from "./component/DemoBanner";
-import {exitDemoSession, isDemoSessionActive, resetDemoData, startDemoSession} from "./demo/demoStore";
+import {exitDemoSession, initDemoSession, resetDemoData, startDemoSession} from "./demo/demoStore";
 
 const ThemeContext = createContext();
 const AuthContext = createContext();
@@ -48,8 +48,10 @@ const ThemeProvider = ({children}) => {
 };
 
 // Demo Mode: the session lives in localStorage, so auth state is known synchronously.
+// initDemoSession runs before the child providers read their caches: it clears leftovers
+// from the old live app and re-seeds a demo dated on an earlier day.
 const AuthProvider = ({children}) => {
-    const [isAuthenticated, setIsAuthenticated] = useState(() => isDemoSessionActive());
+    const [isAuthenticated, setIsAuthenticated] = useState(() => initDemoSession());
     const isLoading = false;
 
     const login = useCallback(() => {
@@ -497,13 +499,11 @@ const AppContent = () => {
     }
 
     const shouldHideNavbar = hideNavbarPaths.includes(location.pathname) || isOnboarding;
-    const showLoggedOutNavbar = location.pathname === '/verify';
 
     return (
         <OnboardingContext.Provider value={{isOnboarding, setIsOnboarding}}>
         <div className="App">
-            {!shouldHideNavbar && (showLoggedOutNavbar ? <LoggedOutNavbar/> : (isAuthenticated ? <LoggedInNavbar/> :
-                <LoggedOutNavbar/>))}
+            {!shouldHideNavbar && (isAuthenticated ? <LoggedInNavbar/> : <LoggedOutNavbar/>)}
             {isAuthenticated && !isOnboarding && <DemoBanner/>}
             <main className="main-content" key={demoVersion}>
                 <div className={`content-wrapper${isLanding ? ' content-wrapper--landing' : ''}`}>

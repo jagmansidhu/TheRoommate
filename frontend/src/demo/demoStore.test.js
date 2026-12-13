@@ -2,7 +2,9 @@ import { createInitialDemoState, DEMO_USER_EMAIL } from './demoFixtures';
 import {
     exitDemoSession,
     handleDemoRequest,
+    initDemoSession,
     isDemoSessionActive,
+    isSeededToday,
     loadState,
     resetDemoData,
     SESSION_KEY,
@@ -11,8 +13,26 @@ import {
 } from './demoStore';
 import apiClient from '../apiClient';
 
+// Backend parity map. demoStore re-implements these rules by hand, so the tests below
+// pin each one to the backend method it copies. Update both when a rule changes.
+//
+// | Demo route                                 | Backend method                            | Deliberate differences                         |
+// |--------------------------------------------|-------------------------------------------|------------------------------------------------|
+// | POST   /api/rooms                          | RoomServiceImplt.createRoom               | code format RM-XXXX                            |
+// | POST   /api/rooms/:code/join               | RoomServiceImplt.joinRoom                 | only seeded availableRooms are joinable        |
+// | DELETE /api/rooms/:memberId/leave/:roomId  | RoomServiceImplt.leaveRoom                | room stays joinable by code afterwards         |
+// | DELETE /api/rooms/:roomId/delete-room      | RoomServiceImplt.removeRoom (cascade)     | none                                           |
+// | PUT    /api/rooms/:roomId/members/:id/role | RoomServiceImplt.updateMemberRole         | none                                           |
+// | DELETE /api/rooms/:roomId/members/:id      | RoomServiceImplt.removeMemberFromRoom     | none (no ledger/grocery data in the demo)      |
+// | POST   /api/rooms/invite                   | RoomServiceImplt.inviteUserToRoom         | no email is sent                               |
+// | POST   /api/chores/room/:roomId            | ChoreServiceImplt.distributeChores        | first due date is today 20:00                  |
+// | DELETE /api/chores/room/:roomId/type/:name | ChoreServiceImplt.deleteChoresByType      | none                                           |
+// | POST   /api/utility/create                 | UtilityServiceImplt.createUtility         | cent remainder goes to the first members       |
+// | POST   /api/budget/upload                  | n8n receipt parser                        | parsed locally and returned at once            |
+
 const get = (url) => apiClient.get(url).then((r) => r.data);
 const statusOf = (promise) => promise.then(() => 200, (err) => err.response.status);
+const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 
 let fetchSpy;
 let xhrOpenSpy;
@@ -107,6 +127,55 @@ describe('session helpers', () => {
         expect(loadState().user.firstName).toBe('Maya');
     });
 
+    it('re-dates a seed from an earlier day when the demo is launched', () => {
+        const old = createInitialDemoState(new Date(2020, 0, 15, 9));
+        localStorage.setItem(STATE_KEY, JSON.stringify(old));
+        startDemoSession();
+
+        const state = loadState();
+        expect(isSeededToday(state)).toBe(true);
+        expect(isToday(state.chores.find((c) => c.id === 'chore-vacuum').dueAt)).toBe(true);
+        const now = new Date();
+        state.utilities.forEach((u) => {
+            const days = (new Date(u.dueAt) - now) / 86400000;
+            expect(days).toBeGreaterThan(0);
+            expect(days).toBeLessThan(28);
+        });
+        state.budget.entries.forEach((e) => {
+            const d = new Date(e.paymentDate);
+            expect([d.getFullYear(), d.getMonth()]).toEqual([now.getFullYear(), now.getMonth()]);
+        });
+    });
+
+    it('re-seeds an exited demo on relaunch but keeps today’s changes while the session runs', async () => {
+        startDemoSession();
+        await apiClient.patch('/api/chores/chore-vacuum/completion', { completed: true });
+        startDemoSession();
+        expect(loadState().chores.find((c) => c.id === 'chore-vacuum').isCompleted).toBe(true);
+
+        exitDemoSession();
+        startDemoSession();
+        expect(loadState().chores.find((c) => c.id === 'chore-vacuum').isCompleted).toBe(false);
+    });
+
+    it('re-seeds a running session dated on an earlier day at app start', () => {
+        localStorage.setItem(STATE_KEY, JSON.stringify(createInitialDemoState(new Date(2020, 0, 15, 9))));
+        localStorage.setItem(SESSION_KEY, 'true');
+        localStorage.setItem('appChores', '[]');
+        expect(initDemoSession()).toBe(true);
+        expect(isSeededToday(loadState())).toBe(true);
+        expect(localStorage.getItem('appChores')).toBeNull();
+    });
+
+    it('does not treat the old live app’s appAuth as a demo session', () => {
+        localStorage.setItem('appAuth', 'true');
+        localStorage.setItem('appUser', JSON.stringify({ email: 'jag@example.com', firstName: 'Jag' }));
+        expect(isDemoSessionActive()).toBe(false);
+        expect(initDemoSession()).toBe(false);
+        expect(localStorage.getItem('appAuth')).toBeNull();
+        expect(localStorage.getItem('appUser')).toBeNull();
+    });
+
     it('reports status and login/logout through the API surface', async () => {
         expect((await get('/user/status')).authenticated).toBe(false);
         await apiClient.post('/user/login', {});
@@ -130,6 +199,10 @@ describe('rooms', () => {
         const missing = await apiClient.post('/api/rooms/NOPE-0000/join', {}).catch((e) => e);
         expect(missing.response.status).toBe(404);
         expect(missing.response.data.message).toContain('MAP-4B71');
+        // A literal % is not a valid escape; it is just an unknown code.
+        const percent = await apiClient.post('/api/rooms/MAP%4/join', {}).catch((e) => e);
+        expect(percent.response.status).toBe(404);
+        expect(percent.response.data.message).toContain('Room code not found');
 
         const joined = (await apiClient.post('/api/rooms/map-4b71/join', {})).data;
         expect(joined.name).toBe('Maple Loft');
@@ -151,16 +224,68 @@ describe('rooms', () => {
         await apiClient.delete('/api/rooms/mem-cedar-maya/leave/room-cedar-house');
         expect((await get('/api/rooms')).map((r) => r.name)).toEqual(['Oak Street']);
         expect((await get('/api/events/user')).some((e) => e.rooms.id === 'room-cedar-house')).toBe(false);
-        // The room can be joined again with its code.
+        // The room can be joined again with its code, and its events are still there
+        // (leaveRoom only clears the member's own references).
         await apiClient.post('/api/rooms/CED-8A22/join', {});
         expect(await get('/api/rooms')).toHaveLength(2);
+        expect((await get('/api/events/user')).some((e) => e.title === 'Guest weekend')).toBe(true);
     });
 
-    it('deletes a room with its chores and utilities', async () => {
+    it('removes only the leaving member’s chores and bills', async () => {
+        await apiClient.post('/api/rooms/MAP-4B71/join', {});
+        const maple = (await get('/api/rooms')).find((r) => r.roomCode === 'MAP-4B71');
+        const me = maple.members.find((m) => m.email === DEMO_USER_EMAIL);
+        const deadline = new Date();
+        deadline.setDate(deadline.getDate() + 20);
+        await apiClient.post(`/api/chores/room/${maple.id}`, [{
+            choreName: 'Sweep', frequency: 1, frequencyUnit: 'WEEKLY', deadline: deadline.toISOString(),
+        }]);
+        await apiClient.post('/api/utility/create', {
+            roomId: maple.id, utilityName: 'Gas', utilityPrice: 30, utilDistributionEnum: 'EQUALSPLIT', frequencyUnit: 'MONTHLY',
+        });
+
+        await apiClient.delete(`/api/rooms/${me.id}/leave/${maple.id}`);
+        const state = loadState();
+        expect(state.chores.filter((c) => c.roomId === maple.id).every((c) => c.assignedToMemberName !== DEMO_USER_EMAIL)).toBe(true);
+        expect(state.chores.some((c) => c.roomId === maple.id)).toBe(true);
+        expect(state.utilities.some((u) => u.roomMemberId === me.id)).toBe(false);
+        expect(state.utilities.some((u) => u.roomId === maple.id)).toBe(true);
+    });
+
+    it('deletes a room with its chores, utilities and events', async () => {
         await apiClient.delete('/api/rooms/room-oak-street/delete-room');
         expect(await statusOf(apiClient.get('/api/rooms/room-oak-street'))).toBe(404);
         expect(await get('/api/chores/room-oak-street')).toEqual([]);
         expect(await get('/api/utility/user/me')).toEqual([]);
+        const state = loadState();
+        expect(state.utilities.some((u) => u.roomId === 'room-oak-street')).toBe(false);
+        expect(state.events.some((e) => e.rooms.id === 'room-oak-street')).toBe(false);
+        // Only the head roommate may delete.
+        expect(await statusOf(apiClient.delete('/api/rooms/room-cedar-house/delete-room'))).toBe(403);
+    });
+
+    it('removes a member with their chores and bills', async () => {
+        expect(loadState().chores.some((c) => c.assignedToMemberName === 'sam@oakstreet.demo')).toBe(true);
+        await apiClient.delete('/api/rooms/room-oak-street/members/mem-oak-sam');
+        const state = loadState();
+        expect(state.chores.some((c) => c.roomId === 'room-oak-street' && c.assignedToMemberName === 'sam@oakstreet.demo')).toBe(false);
+        expect(state.utilities.some((u) => u.roomMemberId === 'mem-oak-sam')).toBe(false);
+        expect(state.chores.some((c) => c.assignedToMemberName === DEMO_USER_EMAIL)).toBe(true);
+    });
+
+    it('only lets the head roommate manage members, and never the head role', async () => {
+        const role = (roomId, memberId, value) =>
+            statusOf(apiClient.put(`/api/rooms/${roomId}/members/${memberId}/role`, { role: value }));
+        expect(await role('room-oak-street', 'mem-oak-sam', 'HEAD_ROOMMATE')).toBe(400);
+        expect(await role('room-oak-street', 'mem-oak-maya', 'ROOMMATE')).toBe(400);
+
+        // In Maple Loft Maya is a plain roommate.
+        await apiClient.post('/api/rooms/MAP-4B71/join', {});
+        const maple = (await get('/api/rooms')).find((r) => r.roomCode === 'MAP-4B71');
+        const priya = maple.members.find((m) => m.name === 'Priya Nair');
+        expect(await role(maple.id, priya.id, 'GUEST')).toBe(403);
+        expect(await statusOf(apiClient.delete(`/api/rooms/${maple.id}/members/${priya.id}`))).toBe(403);
+        expect((await get(`/api/rooms/${maple.id}`)).members).toHaveLength(3);
     });
 
     it('updates roles, removes members and validates invites', async () => {
@@ -204,6 +329,31 @@ describe('chores', () => {
 
         await apiClient.delete(`/api/chores/room/room-oak-street/type/${encodeURIComponent('Mop')}`);
         expect((await get('/api/chores/room-oak-street')).some((c) => c.choreName === 'Mop')).toBe(false);
+    });
+
+    it('steps one period per occurrence whatever the per-period frequency (like ChoreServiceImplt)', async () => {
+        const deadline = new Date();
+        deadline.setDate(deadline.getDate() + 20);
+        const created = (await apiClient.post('/api/chores/room/room-oak-street', [
+            { choreName: 'Twice weekly', frequency: 2, frequencyUnit: 'WEEKLY', deadline: deadline.toISOString() },
+            { choreName: 'Thrice weekly', frequency: 3, frequencyUnit: 'WEEKLY', deadline: deadline.toISOString() },
+        ])).data;
+        ['Twice weekly', 'Thrice weekly'].forEach((name) => {
+            const dues = created.filter((c) => c.choreName === name).map((c) => new Date(c.dueAt));
+            expect(dues).toHaveLength(3);
+            expect(Math.round((dues[1] - dues[0]) / 86400000)).toBe(7);
+        });
+        expect(created.find((c) => c.choreName === 'Twice weekly').frequency).toBe(2);
+    });
+
+    it('deletes chores whose name contains a literal %', async () => {
+        const deadline = new Date();
+        deadline.setDate(deadline.getDate() + 1);
+        await apiClient.post('/api/chores/room/room-oak-street', [{
+            choreName: '100% clean', frequency: 1, frequencyUnit: 'WEEKLY', deadline: deadline.toISOString(),
+        }]);
+        await apiClient.delete('/api/chores/room/room-oak-street/type/100% clean');
+        expect((await get('/api/chores/room-oak-street')).some((c) => c.choreName === '100% clean')).toBe(false);
     });
 });
 

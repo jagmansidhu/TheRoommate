@@ -9,6 +9,7 @@ const { act } = require('react');
 const { createRoot } = require('react-dom/client');
 const App = require('../../App').default;
 const { STATE_KEY, isDemoSessionActive, loadState } = require('../../demo/demoStore');
+const { createInitialDemoState } = require('../../demo/demoFixtures');
 
 let container;
 let root;
@@ -105,5 +106,41 @@ describe('demo flow', () => {
         await renderAt('/rooms?manage=true');
         expect(container.textContent).toContain('Oak Street');
         expect(container.textContent).toContain('Cedar House');
+    });
+
+    it('shows the signed-in navbar with the banner on /verify during a session', async () => {
+        await renderAt('/login');
+        await click(button('Launch Interactive Demo'));
+        await act(async () => { root.unmount(); });
+        container.remove();
+
+        await renderAt('/verify?token=abc');
+        expect(container.querySelector('.demo-banner')).not.toBeNull();
+        expect(container.textContent).not.toContain('Try Demo');
+    });
+
+    it('sends a visitor with the old live app’s login caches to the gate, not a mixed session', async () => {
+        localStorage.setItem('appAuth', 'true');
+        localStorage.setItem('appUser', JSON.stringify({ email: 'jag@example.com', firstName: 'Jag' }));
+        await renderAt('/');
+        expect(container.textContent).toContain('Try Interactive Demo');
+        expect(container.textContent).not.toContain('Jag');
+        expect(container.querySelector('.demo-banner')).toBeNull();
+        expect(localStorage.getItem('appUser')).toBeNull();
+
+        await act(async () => { root.unmount(); });
+        container.remove();
+        await renderAt('/login');
+        await click(button('Launch Interactive Demo'));
+        expect(container.textContent).toContain('Welcome back, Maya');
+    });
+
+    it('re-dates a session seeded on an earlier day when the app opens', async () => {
+        localStorage.setItem(STATE_KEY, JSON.stringify(createInitialDemoState(new Date(2020, 0, 15, 9))));
+        localStorage.setItem('theroommate_demo_session', 'true');
+        await renderAt('/dashboard');
+        const vacuum = loadState().chores.find((c) => c.id === 'chore-vacuum');
+        expect(new Date(vacuum.dueAt).toDateString()).toBe(new Date().toDateString());
+        expect(container.textContent).toContain('Vacuum living room');
     });
 });

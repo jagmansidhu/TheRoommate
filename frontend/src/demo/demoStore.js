@@ -78,13 +78,22 @@ export const saveState = (state) => {
 // ---------------------------------------------------------------------------
 // Session
 
-export const isDemoSessionActive = () =>
-    storageGet(SESSION_KEY) === 'true' || storageGet('appAuth') === 'true';
+// The seed is dated against the day it was created; older seeds have drifted out of
+// the dashboard, utility and budget windows.
+export const isSeededToday = (state, now = new Date()) =>
+    typeof state?.seededAt === 'string' && state.seededAt.slice(0, 10) === localIso(now, 0, 0, 0).slice(0, 10);
 
+// Only the demo key counts. The old live app's `appAuth` flag is not a demo session.
+export const isDemoSessionActive = () => storageGet(SESSION_KEY) === 'true';
+
+// Launching from the gate starts from a freshly dated seed, unless a session from
+// today is already running (then the visitor's changes are kept).
 export const startDemoSession = () => {
-    loadState();
+    if (!isDemoSessionActive() || !isSeededToday(loadState())) {
+        saveState(createInitialDemoState());
+        clearClientCaches();
+    }
     storageSet(SESSION_KEY, 'true');
-    storageSet('appAuth', 'true');
 };
 
 export const exitDemoSession = () => {
@@ -98,8 +107,29 @@ export const resetDemoData = () => {
     clearClientCaches();
 };
 
+// Called once on app start, before any provider reads the client caches.
+// Without a demo session, drop leftovers (including the old live app's appAuth/appUser)
+// so the visitor lands on the gate. With one seeded on an earlier day, re-seed it.
+export const initDemoSession = () => {
+    if (!isDemoSessionActive()) {
+        exitDemoSession();
+        return false;
+    }
+    if (!isSeededToday(loadState())) resetDemoData();
+    return true;
+};
+
 // ---------------------------------------------------------------------------
 // Helpers
+
+// Callers interpolate raw input into the URL, so a literal `%` must not throw.
+const safeDecode = (value) => {
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+};
 
 const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
@@ -159,13 +189,13 @@ const toLocalIso = (date) => localIso(date, 0, date.getHours(), date.getMinutes(
 const MAX_OCCURRENCES = 60;
 
 // Dates from `start` through `end` (inclusive), stepping by `unit`. Always at least one.
-const occurrences = (start, end, unit, step = 1) => {
+const occurrences = (start, end, unit) => {
     const dates = [];
     let current = new Date(start);
     const last = end && !Number.isNaN(end.getTime()) ? end : start;
     while (current <= last && dates.length < MAX_OCCURRENCES) {
         dates.push(new Date(current));
-        current = addInterval(current, unit, Math.max(1, step));
+        current = addInterval(current, unit);
     }
     if (dates.length === 0) dates.push(new Date(start));
     return dates;
@@ -291,7 +321,7 @@ const routes = [
         return { data: room, persist: true };
     }],
     ['POST', /^\/api\/rooms\/([^/]+)\/join$/, (state, { match }) => {
-        const code = decodeURIComponent(match[1]).trim().toUpperCase();
+        const code = safeDecode(match[1]).trim().toUpperCase();
         if (state.rooms.some((r) => (r.roomCode || '').toUpperCase() === code)) {
             fail(409, 'You are already a member of this room.');
         }
@@ -325,7 +355,7 @@ const routes = [
         state.rooms = state.rooms.filter((r) => r.id !== room.id);
         state.chores = state.chores.filter((c) => !(c.roomId === room.id && c.assignedToMemberName === state.user.email));
         state.utilities = state.utilities.filter((u) => !(u.roomId === room.id && u.roomMemberId === me.id));
-        state.events = state.events.filter((e) => e.rooms?.id !== room.id);
+        // Room events stay with the room (GET /api/events/user only lists rooms Maya is in).
         // Keep the room joinable again with its code.
         state.availableRooms.push({ ...room, members: room.members.filter((m) => m.id !== me.id) });
         return { data: { message: 'Left room' }, persist: true };
@@ -341,18 +371,29 @@ const routes = [
     }],
     ['PUT', /^\/api\/rooms\/([^/]+)\/members\/([^/]+)\/role$/, (state, { match, body }) => {
         const room = requireRoom(state, match[1]);
-        const target = room.members.find((m) => m.id === match[2]) || fail(404, 'Member not found.');
+        if (selfMember(state, room)?.role !== 'HEAD_ROOMMATE') {
+            fail(403, 'Only the head roommate can change member roles.');
+        }
         const role = body.role;
-        if (!['HEAD_ROOMMATE', 'ASSISTANT', 'ROOMMATE', 'GUEST'].includes(role)) fail(400, 'Unknown role.');
+        if (role === 'HEAD_ROOMMATE') fail(400, 'Cannot assign the head roommate role.');
+        if (!['ASSISTANT', 'ROOMMATE', 'GUEST'].includes(role)) fail(400, 'Unknown role.');
+        const target = room.members.find((m) => m.id === match[2]) || fail(404, 'Member not found.');
+        if (target.role === 'HEAD_ROOMMATE') {
+            fail(400, "Cannot change the head roommate's role directly. Transfer head roommate status first.");
+        }
         target.role = role;
         return { data: room, persist: true };
     }],
     ['DELETE', /^\/api\/rooms\/([^/]+)\/members\/([^/]+)$/, (state, { match }) => {
         const room = requireRoom(state, match[1]);
+        if (selfMember(state, room)?.role !== 'HEAD_ROOMMATE') {
+            fail(403, 'Only the head roommate can remove members.');
+        }
         const target = room.members.find((m) => m.id === match[2]) || fail(404, 'Member not found.');
         if (target.email === state.user.email) fail(400, 'Use Leave to remove yourself from a room.');
         room.members = room.members.filter((m) => m.id !== target.id);
         state.utilities = state.utilities.filter((u) => u.roomMemberId !== target.id);
+        state.chores = state.chores.filter((c) => !(c.roomId === room.id && c.assignedToMemberName === target.email));
         return { data: room, persist: true };
     }],
     ['GET', /^\/api\/rooms\/([^/]+)$/, (state, { match }) => ({ data: requireRoom(state, match[1]) })],
@@ -373,7 +414,8 @@ const routes = [
             if (!name) fail(400, 'Chore name is required.');
             const unit = (req.frequencyUnit || 'WEEKLY').toUpperCase();
             const deadline = req.deadline ? new Date(req.deadline) : null;
-            occurrences(start, deadline, unit, Number(req.frequency) || 1).forEach((due, i) => {
+            // Like ChoreServiceImplt: one occurrence per unit; `frequency` is stored, not stepped by.
+            occurrences(start, deadline, unit).forEach((due, i) => {
                 const assignee = members[i % members.length];
                 created.push({
                     id: newId('chore'),
@@ -394,7 +436,7 @@ const routes = [
     }],
     ['DELETE', /^\/api\/chores\/room\/([^/]+)\/type\/(.+)$/, (state, { match }) => {
         const roomId = match[1];
-        const type = decodeURIComponent(match[2]);
+        const type = safeDecode(match[2]);
         state.chores = state.chores.filter((c) => !(c.roomId === roomId && c.choreName === type));
         return { data: { message: 'Chores removed' }, persist: true };
     }],
