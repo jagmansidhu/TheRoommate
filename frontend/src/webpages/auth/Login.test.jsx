@@ -79,7 +79,6 @@ describe('demo flow', () => {
             .find((el) => el.textContent.includes('Active Rooms'));
         expect(activeRooms.textContent).toContain('2');
 
-        // Change something, then reset back to the seed.
         const state = loadState();
         state.chores.find((c) => c.id === 'chore-vacuum').isCompleted = true;
         localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -88,7 +87,6 @@ describe('demo flow', () => {
         expect(button('Reset!')).toBeDefined();
         expect(container.textContent).toContain('Welcome back, Maya');
 
-        // The banner's exit ends the session and returns to the landing page.
         const exit = container.querySelector('.demo-banner .demo-banner-btn--exit');
         await click(exit);
         expect(window.location.pathname).toBe('/');
