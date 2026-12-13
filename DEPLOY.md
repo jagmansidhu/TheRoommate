@@ -150,7 +150,7 @@ The backend is offline in production while the app runs in Demo Mode. These step
 ### Frontend deployment
 
 1. Add a Railway service pointing to `frontend/`.
-2. No variables are required. Railway injects `PORT`, and `start-nginx.sh` substitutes only that into `nginx.conf`. nginx serves the static bundle with SPA fallback; there is no `/api` or `/user` proxy.
+2. No variables are required. Railway injects `PORT`, and the image's start command substitutes only that into `nginx.conf` in place. Leave the service's Custom Start Command empty so the Dockerfile `CMD` runs. nginx serves the static bundle with SPA fallback; there is no `/api` or `/user` proxy.
 3. Railway reads `frontend/railway.json` and builds with `frontend/Dockerfile`.
 4. Health check: `GET /health` (returns `200 OK` via nginx).
 

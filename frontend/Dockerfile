@@ -43,11 +43,10 @@ RUN echo 'pid /tmp/nginx.pid;' > /etc/nginx/nginx.conf && \
     echo '  include /etc/nginx/conf.d/*.conf;' >> /etc/nginx/nginx.conf && \
     echo '}' >> /etc/nginx/nginx.conf
 
-# [SLOW] nginx site config template + start script — rarely change.
-# start-nginx.sh renders the template into conf.d on every start, filling in $PORT.
-COPY nginx.conf /etc/nginx/default.conf.template
-COPY start-nginx.sh /usr/local/bin/start-nginx.sh
-RUN chmod 755 /usr/local/bin/start-nginx.sh
+# [SLOW] nginx site config — rarely changes. CMD renders $PORT into it in place. Keep it at this path:
+# a start command set on the Railway service replaces CMD and reads this file, and with the config
+# anywhere else nginx never starts and the /health check fails.
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 RUN mkdir -p /var/run/nginx /var/cache/nginx /var/log/nginx /tmp && \
     chown -R appuser:appgroup /usr/share/nginx/html /var/cache/nginx /var/log/nginx /etc/nginx/conf.d /var/run/nginx /tmp && \
@@ -58,4 +57,4 @@ COPY --from=build /app/build .
 
 USER appuser
 EXPOSE 80
-CMD ["/usr/local/bin/start-nginx.sh"]
+CMD ["/bin/sh", "-c", "export PORT=${PORT:-80} && envsubst '$PORT' < /etc/nginx/conf.d/default.conf > /tmp/default.conf && mv /tmp/default.conf /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
