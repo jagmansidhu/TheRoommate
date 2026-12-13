@@ -2,9 +2,26 @@
 
 Covers every way to run TheRoommate — local bare-metal, local Docker stack, and production on Railway.
 
+> **Current state: frontend-only Demo Mode.** Production runs only the frontend, as a static SPA. Every
+> API call is answered in the browser by `frontend/src/demo/demoStore.js`, with Maya Patel's seeded
+> Oak Street workspace saved to `localStorage`. The Spring Boot backend stays in this repo and in CI but
+> is offline in production. The backend sections below are dormant until it is brought back.
+
 ---
 
 ## Architecture overview
+
+Demo Mode (current production):
+
+```
+Browser
+   │  HTTPS
+   ▼
+frontend (React SPA + nginx, static only)
+   └── src/apiClient.js ──► src/demo/demoStore.js ──► localStorage
+```
+
+Full stack (dormant; the frontend would need `apiClient.js` pointed back at the API):
 
 ```
 Browser
@@ -30,6 +47,18 @@ Rate-limit buckets and cache entries live in each backend instance's memory. No 
 n8n is optional. Without `N8N_WEBHOOK_URL`, `POST /api/budget/upload` returns `400` with "Receipt upload is not configured on the server." Everything else in the budget page still works.
 
 ---
+
+## 0 — Local: frontend only (Demo Mode)
+
+```bash
+cd frontend
+npm ci --legacy-peer-deps
+npm start
+# App available at http://localhost:3000. Open /login and choose "Launch Interactive Demo".
+```
+
+No backend, database or environment variables are needed. Reset the demo from the in-app banner,
+or clear the `theroommate_demo_*` keys in the browser's local storage.
 
 ## 1 — Local: bare-metal (fastest iteration)
 
@@ -107,7 +136,9 @@ Frontend is **not** part of the compose file; run it separately with `npm start`
 Both services have a `railway.json` that points Railway at their respective `Dockerfile`.
 Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
-### Backend deployment
+### Backend deployment (dormant)
+
+The backend is offline in production while the app runs in Demo Mode. These steps are kept for bringing it back.
 
 1. Create a Railway project and add a **GitHub** source pointing to `backend/`.
 2. Add one **PostgreSQL** service. It holds the core tables and the budget tables.
@@ -118,12 +149,12 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 ### Frontend deployment
 
-1. Add a second Railway service pointing to `frontend/`.
-2. Set variables on the frontend service:
-   - `REACT_APP_BASE_API_URL` — the backend's **private network** URL, `http://<backend-service>.railway.internal:8085` (the port is the backend's `PORT`). The browser does not call this host. nginx proxies `/api` and `/user` to it at container start, so the session cookie stays on the page's host. `up.railway.app` is a public suffix, and a cookie set on the API host is not sent from the page. Do not use the backend's public `up.railway.app` URL here: nginx would then reach the backend from a public egress address, and the rate limiter would put every user in one bucket (see Known limitations). nginx re-resolves this hostname every 10 s using the container's nameserver, so a backend redeploy (which changes its private address) does not require redeploying the frontend.
-   - `REACT_APP_N8N_WEBHOOK_URL` — n8n webhook URL (optional; required for receipt parsing). This one is baked into the bundle at build time.
+1. Add a Railway service pointing to `frontend/`.
+2. No variables are required. Railway injects `PORT`, and `start-nginx.sh` substitutes only that into `nginx.conf`. nginx serves the static bundle with SPA fallback; there is no `/api` or `/user` proxy.
 3. Railway reads `frontend/railway.json` and builds with `frontend/Dockerfile`.
 4. Health check: `GET /health` (returns `200 OK` via nginx).
+
+To reconnect a live backend later, restore an HTTP `apiClient.js`, add `/api/` and `/user/` proxy blocks back to `nginx.conf`, and set `REACT_APP_BASE_API_URL` to the backend's private-network URL (see git history before Demo Mode).
 
 ---
 
@@ -160,10 +191,9 @@ Deploy is triggered by pushing to the linked Git branch (typically `main`).
 
 | Variable | When it is read | Description |
 |----------|-----------------|-------------|
-| `REACT_APP_BASE_API_URL` | Container start | Backend private-network URL used by nginx as the proxy target, e.g. `http://<backend-service>.railway.internal:8085`. No trailing path. |
-| `REACT_APP_N8N_WEBHOOK_URL` | Image build | n8n webhook URL for receipt parsing (optional) |
+| `PORT` | Container start | Port nginx listens on (default `80`, injected by Railway) |
 
-> **Important:** `REACT_APP_N8N_WEBHOOK_URL` is baked into the static bundle. Changing it requires a rebuild. `REACT_APP_BASE_API_URL` is read when nginx starts. Changing it requires a redeploy of the frontend service, not a backend redeploy.
+Nothing else is read in Demo Mode. `REACT_APP_BASE_API_URL` and `REACT_APP_N8N_WEBHOOK_URL` are no longer used.
 
 ---
 
@@ -182,7 +212,8 @@ mvn test
 
 ```bash
 cd frontend
-npm test
+npm test -- --watchAll=false
+# Demo store and Demo Mode gate tests; no backend needed
 ```
 
 ---

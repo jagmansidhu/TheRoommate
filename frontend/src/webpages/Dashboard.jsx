@@ -7,7 +7,7 @@ import apiClient from '../apiClient';
 const Dashboard = () => {
     const { setIsOnboarding } = useOnboarding();
     const { user } = useUser();
-    const email = user?.email || user?.username || null;
+    const displayName = user?.firstName || user?.email || user?.username || 'there';
     const { rooms, roomsLoading, userChores, userUtilities, updateUserChore, updateUserUtility } = useAppData();
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [hasSeenOnboarding, setHasSeenOnboarding] = useState(() => {
@@ -103,7 +103,7 @@ const Dashboard = () => {
             {/* Dashboard Header */}
             <div className="dashboard-header">
                 <h1>Dashboard</h1>
-                <p>Welcome back, {email}</p>
+                <p>Welcome back, {displayName}</p>
             </div>
 
             {/* Stats Overview */}

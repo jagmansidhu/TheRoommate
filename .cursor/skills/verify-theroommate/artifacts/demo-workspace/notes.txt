@@ -1,0 +1,5 @@
+feature: banner-visible, banner-reset, banner-exit, rooms-list, join (MAP-4B71), calendar, budget
+entry: /login -> Launch Interactive Demo
+driver: scripts/drive.mjs (headless Chromium), frontend only on http://localhost:3100
+result: join error "Room code not found. Try demo code MAP-4B71." then Maple Loft joined; Oak Street detail shows Jordan Lee / Sam Kim;
+        calendar shows House meeting; budget shows Trader Joe's; Reset restores 2 rooms; Exit returns to / and /dashboard shows the gate

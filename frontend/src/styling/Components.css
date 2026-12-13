@@ -727,6 +727,57 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* ==========================================
+   Demo Mode gate (/login, /register, /verify)
+   ========================================== */
+.demo-gate .auth-header p {
+  margin-top: 12px;
+}
+
+.demo-gate-badge {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 20px;
+  font-family: var(--f-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border: 1.5px solid var(--lp-ink);
+  border-radius: 999px;
+  background-color: var(--lp-yellow);
+  color: var(--lp-ink);
+}
+
+.demo-gate-preview {
+  margin: 24px 0;
+  padding: 16px 20px;
+  background-color: var(--lp-cream);
+  border: 1.5px dashed var(--lp-rule);
+  border-radius: 6px;
+}
+
+.demo-gate-list {
+  margin: 10px 0;
+  padding-left: 18px;
+  font-family: var(--f-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--lp-ink-soft);
+}
+
+.demo-gate-list strong {
+  color: var(--lp-ink);
+}
+
+.demo-gate-meta {
+  margin: 0;
+  font-family: var(--f-label);
+  font-size: 12px;
+  color: var(--lp-ink-muted);
+}
+
+/* ==========================================
    Responsive Adjustments
    ========================================== */
 @media (max-width: 640px) {

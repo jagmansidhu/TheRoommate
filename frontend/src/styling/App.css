@@ -701,3 +701,91 @@
   background-color: var(--border-light);
   margin: 0 var(--spacing-4);
 }
+
+/* ==========================================
+   Demo Mode banner (below the signed-in header)
+   ========================================== */
+.demo-banner {
+  background-color: var(--lp-yellow);
+  border-bottom: 1.5px solid var(--lp-ink);
+  color: var(--lp-ink);
+}
+
+.demo-banner-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.demo-banner-badge {
+  flex-shrink: 0;
+  font-family: var(--f-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border: 1.5px solid var(--lp-ink);
+  border-radius: 999px;
+  background-color: var(--lp-cream);
+}
+
+.demo-banner-text {
+  flex: 1;
+  margin: 0;
+  font-family: var(--f-body);
+  font-size: 13px;
+  color: var(--lp-ink-soft);
+}
+
+.demo-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.demo-banner-btn {
+  font-family: var(--f-label);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border: 1.5px solid var(--lp-ink);
+  border-radius: 4px;
+  background-color: var(--lp-cream);
+  color: var(--lp-ink);
+  cursor: pointer;
+}
+
+.demo-banner-btn:hover {
+  background-color: var(--lp-card);
+}
+
+.demo-banner-btn--exit {
+  background-color: var(--lp-ink);
+  color: var(--lp-cream);
+}
+
+.demo-banner-btn--exit:hover {
+  background-color: var(--lp-ink-soft);
+}
+
+@media (max-width: 768px) {
+  .demo-banner-inner {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+    gap: 8px;
+  }
+
+  .demo-banner-text {
+    flex-basis: 100%;
+    order: 3;
+    font-size: 12px;
+  }
+
+  .demo-banner-actions {
+    margin-left: auto;
+  }
+}

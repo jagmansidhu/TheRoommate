@@ -1,0 +1,36 @@
+- RootWebArea "TheRoommate"
+  - banner
+    - link "TheRoommate"
+      - StaticText "TheRoommate"
+    - navigation
+      - link "TRY DEMO"
+        - StaticText "TRY DEMO"
+  - main
+    - StaticText "DEMO MODE · BACKEND OFFLINE"
+    - heading "Explore TheRoommate"
+      - StaticText "Explore TheRoommate"
+    - paragraph
+      - StaticText "The live backend is paused right now, so sign-in and sign-up are switched off. You can still try the whole app in your browser with a seeded demo house."
+    - paragraph
+      - StaticText "You'll sign in as Maya Patel"
+    - list
+      - listitem
+        - ListMarker "• "
+        - strong
+          - StaticText "Oak Street"
+        - StaticText " with 3 roommates, rotating chores and equal utility splits"
+      - listitem
+        - ListMarker "• "
+        - strong
+          - StaticText "Cedar House"
+        - StaticText ", a weekend place with guest nights on the calendar"
+      - listitem
+        - ListMarker "• "
+        - StaticText "A personal budget with this month's spending"
+    - paragraph
+      - StaticText "Changes save to this browser's local storage only."
+    - button "LAUNCH INTERACTIVE DEMO"
+      - StaticText "LAUNCH INTERACTIVE DEMO"
+    - paragraph
+      - link "Back to overview"
+        - StaticText "Back to overview"

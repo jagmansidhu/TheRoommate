@@ -1,6 +1,6 @@
 import apiClient from './apiClient';
 import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
-import {BrowserRouter as Router, Link, Route, Routes, useLocation} from 'react-router-dom';
+import {BrowserRouter as Router, Link, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import Login from './webpages/auth/Login';
 import Register from './webpages/auth/Register';
 import Dashboard from './webpages/Dashboard';
@@ -14,6 +14,8 @@ import RoomDetailsPageWrapper from "./webpages/room/RoomDetailWrapper";
 import Calendar from "./component/Calendar";
 import PasswordReset from "./webpages/profileRedirect/PasswordReset";
 import VerifyHandler from "./webpages/VerifyHandler";
+import DemoBanner from "./component/DemoBanner";
+import {exitDemoSession, isDemoSessionActive, resetDemoData, startDemoSession} from "./demo/demoStore";
 
 const ThemeContext = createContext();
 const AuthContext = createContext();
@@ -45,56 +47,20 @@ const ThemeProvider = ({children}) => {
     );
 };
 
+// Demo Mode: the session lives in localStorage, so auth state is known synchronously.
 const AuthProvider = ({children}) => {
-    const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem('appAuth') === 'true');
-    const [isLoading, setIsLoading] = useState(!localStorage.getItem('appAuth'));
+    const [isAuthenticated, setIsAuthenticated] = useState(() => isDemoSessionActive());
+    const isLoading = false;
 
-    useEffect(() => {
-        const checkAuthStatus = async () => {
-            try {
-                const res = await apiClient.get('/user/status');
-
-                if (res.status === 200) {
-                    const data = res.data;
-                    if (data && (data.username || data.email || data.authenticated === true)) {
-                       setIsAuthenticated(true);
-                       localStorage.setItem('appAuth', 'true');
-                    } else {
-                       setIsAuthenticated(false);
-                       localStorage.removeItem('appAuth');
-                    }
-                } else {
-                    setIsAuthenticated(false);
-                    localStorage.removeItem('appAuth');
-                }
-            } catch (err) {
-                console.error('Error checking auth status:', err);
-                setIsAuthenticated(false);
-                localStorage.removeItem('appAuth');
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        checkAuthStatus();
+    const login = useCallback(() => {
+        startDemoSession();
+        setIsAuthenticated(true);
     }, []);
 
-    const login = () => {
-        localStorage.setItem('appAuth', 'true');
-        setIsAuthenticated(true);
-    };
-
-    const logout = async () => {
-        try {
-            await apiClient.post('/user/logout');
-        } catch (err) {
-            console.error('Logout failed', err);
-        }
-        
-        ['appAuth', 'appUser', 'appRooms', 'appChores', 'appUtilities', 'appEvents', 'appRoomData'].forEach(k => localStorage.removeItem(k));
+    const logout = useCallback(() => {
+        exitDemoSession();
         setIsAuthenticated(false);
-        window.location.href = '/';
-    };
+    }, []);
 
     return (
         <AuthContext.Provider value={{isAuthenticated, isLoading, login, logout}}>
@@ -178,6 +144,22 @@ const writeCache = (key, data) => {
 
 const clearCache = (...keys) => keys.forEach(k => localStorage.removeItem(k));
 
+// Patch one item (by id) inside a list field of every cached room entry.
+const patchRoomEntries = (roomData, field, id, patch) => {
+    let changed = false;
+    const next = {};
+    Object.entries(roomData).forEach(([roomId, entry]) => {
+        const list = entry?.[field];
+        if (Array.isArray(list) && list.some(item => item.id === id)) {
+            changed = true;
+            next[roomId] = { ...entry, [field]: list.map(item => item.id === id ? { ...item, ...patch } : item) };
+        } else {
+            next[roomId] = entry;
+        }
+    });
+    return changed ? next : roomData;
+};
+
 // ---------------------------------------------------------------------------
 // AppDataProvider
 // Caches shared app data so pages don't re-fetch on every navigation.
@@ -185,9 +167,14 @@ const clearCache = (...keys) => keys.forEach(k => localStorage.removeItem(k));
 //
 const AppDataProvider = ({children}) => {
     const {isAuthenticated, isLoading} = useAuth();
+    const {refreshUser} = useUser();
+    const [demoVersion, setDemoVersion] = useState(0);
 
     const [rooms, setRooms] = useState(() => readCache('appRooms') ?? []);
     const [roomsLoading, setRoomsLoading] = useState(false);
+    // False until the first rooms fetch settles, so pages never mistake "not loaded yet"
+    // for "no rooms" (which would open onboarding right after launching the demo).
+    const [roomsFetched, setRoomsFetched] = useState(() => !!readCache('appRooms')?.length);
 
     useEffect(() => {
         if (isAuthenticated) writeCache('appRooms', rooms);
@@ -202,6 +189,7 @@ const AppDataProvider = ({children}) => {
             console.error('AppData: failed to fetch rooms', err);
         } finally {
             setRoomsLoading(false);
+            setRoomsFetched(true);
         }
     }, []);
 
@@ -232,6 +220,8 @@ const AppDataProvider = ({children}) => {
     const removeUserChore = useCallback(id => setUserChores(prev => prev.filter(c => c.id !== id)), []);
     const updateUserChore = useCallback((choreId, patch) => {
         setUserChores(prev => prev.map(chore => chore.id === choreId ? { ...chore, ...patch } : chore));
+        // Keep any cached room view in step, so a dashboard toggle shows on the room page too.
+        setRoomDataState(prev => patchRoomEntries(prev, 'chores', choreId, patch));
     }, []);
 
     // --- user utilities ---
@@ -270,6 +260,10 @@ const AppDataProvider = ({children}) => {
             }
             return merged;
         }));
+        const roomPatch = Object.prototype.hasOwnProperty.call(patch, 'isCompleted')
+            ? { ...patch, completed: patch.isCompleted }
+            : patch;
+        setRoomDataState(prev => patchRoomEntries(prev, 'userUtilities', utilityId, roomPatch));
     }, []);
 
     // --- per-room data cache (lazy) ---
@@ -384,6 +378,20 @@ const AppDataProvider = ({children}) => {
     const appendEvent = useCallback(e  => setEvents(prev => [...prev, e]), []);
     const removeEvent = useCallback(id => setEvents(prev => prev.filter(e => e.id !== id)), []);
 
+    // Restore the seeded fixtures, drop every client cache, and reload from the store.
+    // demoVersion remounts the routed page so page-local state (budget, room view) refetches too.
+    const resetDemo = useCallback(() => {
+        resetDemoData();
+        setRoomDataState({});
+        eventsLoadedRef.current = false;
+        setEvents([]);
+        refreshUser();
+        fetchRooms();
+        fetchUserChores();
+        fetchUserUtilities();
+        setDemoVersion(v => v + 1);
+    }, [refreshUser, fetchRooms, fetchUserChores, fetchUserUtilities]);
+
     // --- eager load on login, reset on logout ---
     useEffect(() => {
         if (isAuthenticated && !isLoading) {
@@ -396,6 +404,7 @@ const AppDataProvider = ({children}) => {
             setUserUtilities([]);
             setEvents([]);
             setRoomDataState({});
+            setRoomsFetched(false);
             eventsLoadedRef.current = false;
             clearCache('appRooms','appChores','appUtilities','appEvents','appRoomData');
         }
@@ -403,7 +412,7 @@ const AppDataProvider = ({children}) => {
 
     return (
         <AppDataContext.Provider value={{
-            rooms, roomsLoading,
+            rooms, roomsLoading: roomsLoading || (isAuthenticated && !roomsFetched),
             refreshRooms: fetchRooms, appendRoom, removeRoom, updateRoom,
             userChores, userChoresLoading,
             refreshUserChores: fetchUserChores, appendUserChore, removeUserChore, updateUserChore,
@@ -413,6 +422,7 @@ const AppDataProvider = ({children}) => {
             // per-room cache
             roomData, getRoomData, setRoomData, patchRoomData, invalidateRoomData,
             loadRoomData, refreshRoomData,
+            demoVersion, resetDemo,
         }}>
             {children}
         </AppDataContext.Provider>
@@ -428,7 +438,7 @@ const LoggedOutNavbar = () => {
                     <span>TheRoommate</span>
                 </Link>
                 <nav className="nav">
-                    <Link to="/login" className="btn btn-secondary">Sign In</Link>
+                    <Link to="/login" className="btn btn-secondary">Try Demo</Link>
                 </nav>
             </div>
         </header>
@@ -438,6 +448,12 @@ const LoggedOutNavbar = () => {
 
 const LoggedInNavbar = () => {
     const {logout} = useAuth();
+    const navigate = useNavigate();
+
+    const exitDemo = () => {
+        logout();
+        navigate('/');
+    };
 
     return (
         <header className="App-header">
@@ -451,7 +467,7 @@ const LoggedInNavbar = () => {
                     <Link to="/profile" className="nav-link">Profile</Link>
                     <Link to="/rooms" className="nav-link">Rooms</Link>
                     <Link to="/personal" className="nav-link">Personal</Link>
-                    <button onClick={logout} className="btn btn-secondary">Logout</button>
+                    <button onClick={exitDemo} className="btn btn-secondary">Exit Demo</button>
                 </nav>
             </div>
         </header>
@@ -461,17 +477,16 @@ const LoggedInNavbar = () => {
 
 const AppContent = () => {
     const {isAuthenticated, isLoading} = useAuth();
+    const {demoVersion} = useAppData();
     const location = useLocation();
     const [isOnboarding, setIsOnboarding] = useState(false);
     const hideNavbarPaths = ['/complete-profile'];
 
-    // Public paths that don't need auth — render immediately without waiting for the backend.
+    // Public paths that don't need a demo session.
     const publicPaths = ['/', '/login', '/register', '/verify'];
     const isPublicPath = publicPaths.includes(location.pathname);
     const isLanding = !isAuthenticated && location.pathname === '/';
 
-    // Only block render on authenticated routes — avoids a blank screen on the home page
-    // while waiting for the /user/status round-trip to the backend.
     if (!isPublicPath && isLoading) {
         return (
             <div className="loading">
@@ -489,7 +504,8 @@ const AppContent = () => {
         <div className="App">
             {!shouldHideNavbar && (showLoggedOutNavbar ? <LoggedOutNavbar/> : (isAuthenticated ? <LoggedInNavbar/> :
                 <LoggedOutNavbar/>))}
-            <main className="main-content">
+            {isAuthenticated && !isOnboarding && <DemoBanner/>}
+            <main className="main-content" key={demoVersion}>
                 <div className={`content-wrapper${isLanding ? ' content-wrapper--landing' : ''}`}>
                     <Routes>
                         <Route path="/" element={

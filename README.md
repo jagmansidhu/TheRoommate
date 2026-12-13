@@ -6,6 +6,8 @@ Being with roommates can be hard, especially when you're handling everything. Re
 
 This app also comes with landlords in mind: communicate with roommates in real time, track all properties, and in future releases manage financial records and store documents per property.
 
+> **Demo Mode.** The live backend is offline for now. The deployed app is a frontend-only interactive demo: open `/login`, choose **Launch Interactive Demo**, and explore Maya Patel's Oak Street and Cedar House workspace (dashboard, rooms, chores, utility splits, calendar, personal budget). Everything runs and saves in your browser's `localStorage`; the banner at the top can reset the seeded data or exit the demo. The Spring Boot backend is still in `backend/` and still built and tested in CI.
+
 ---
 
 ### Current Production Architecture
@@ -38,7 +40,7 @@ The n8n receipt parser automatically reads images of receipts and updates the pe
 | Caching / Rate limiting | In-memory Spring Cache + Bucket4j (no Redis) |
 | Auth | JWT (JJWT 0.12), HttpOnly cookie, stateless |
 | Email | Spring Mail + SMTP |
-| Hosting | Railway (backend + frontend as separate services) |
+| Hosting | Railway (frontend only while in Demo Mode; backend offline) |
 | Automation | n8n (receipt-parsing AI workflow) |
 
 ---
@@ -53,7 +55,15 @@ See **[DEPLOY.md](DEPLOY.md)** for full instructions including:
 - All environment variables
 - Health check endpoints
 
-Quick start with Docker:
+Quick start (Demo Mode, no backend):
+
+```bash
+cd frontend
+npm ci --legacy-peer-deps && npm start
+# App: http://localhost:3000 → Try Demo
+```
+
+Full stack with Docker (backend is dormant; the frontend does not call it in Demo Mode):
 
 ```bash
 cd backend
@@ -77,10 +87,11 @@ TheRoommate/
 │   ├── Dockerfile.dev Dev image with DevTools + source volume mount
 │   ├── docker-compose.yml  Local stack (API + Postgres)
 │   └── railway.json  Railway deployment config
-├── frontend/         React SPA
+├── frontend/         React SPA (Demo Mode)
 │   ├── src/          JSX source, components, pages
+│   ├── src/demo/     Seeded fixtures + localStorage demo store behind apiClient.js
 │   ├── Dockerfile    Production build + nginx
-│   ├── nginx.conf    SPA routing, gzip, cache headers
+│   ├── nginx.conf    Static SPA routing, gzip, cache headers (no API proxy)
 │   └── railway.json  Railway deployment config
 ├── DEPLOY.md         Full deployment guide ← start here
 ├── SECURITY.md       Security policy and CI scan details

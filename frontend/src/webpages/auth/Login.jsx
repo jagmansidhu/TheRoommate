@@ -1,110 +1,47 @@
-import apiClient from '../../apiClient';
-import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../App';
 import '../../styling/Components.css';
 
+// The live backend is offline, so /login, /register and /verify all show this
+// Demo Mode gate instead of an account form.
 const Login = () => {
     const navigate = useNavigate();
     const { login } = useAuth();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setIsLoading(true);
-        setError('');
-        
-        try {
-            const response = await apiClient.post(`/user/login`,
-                { email, password },
-                { withCredentials: true }
-            );
-
-            if (response.status === 200) {
-                login();
-                navigate('/dashboard');
-            } else {
-                setError('Invalid login credentials');
-            }
-        } catch (err) {
-            console.error(err);
-            if (err.response?.status === 429) {
-                setError('Too many requests. Please wait a moment and try again.');
-            } else {
-                setError('Invalid email or password. Please try again.');
-            }
-        } finally {
-            setIsLoading(false);
-        }
+    const launchDemo = () => {
+        login();
+        navigate('/dashboard');
     };
 
     return (
         <div className="auth-container">
-            <div className="auth-card">
+            <div className="auth-card demo-gate">
+                <span className="demo-gate-badge">Demo Mode · Backend offline</span>
                 <div className="auth-header">
-                    <h1>Welcome back</h1>
+                    <h1>Explore TheRoommate</h1>
+                    <p>
+                        The live backend is paused right now, so sign-in and sign-up are switched off.
+                        You can still try the whole app in your browser with a seeded demo house.
+                    </p>
                 </div>
 
-                {error && (
-                    <div className="error-message">
-                        {error}
-                    </div>
-                )}
+                <div className="demo-gate-preview" aria-label="Demo workspace preview">
+                    <p className="demo-gate-meta">You'll sign in as Maya Patel</p>
+                    <ul className="demo-gate-list">
+                        <li><strong>Oak Street</strong> with 3 roommates, rotating chores and equal utility splits</li>
+                        <li><strong>Cedar House</strong>, a weekend place with guest nights on the calendar</li>
+                        <li>A personal budget with this month's spending</li>
+                    </ul>
+                    <p className="demo-gate-meta">Changes save to this browser's local storage only.</p>
+                </div>
 
-                <form onSubmit={handleSubmit} className="auth-form">
-                    <div className="form-group">
-                        <label className="form-label" htmlFor="email">
-                            Email address
-                        </label>
-                        <input
-                            id="email"
-                            type="email"
-                            value={email}
-                            onChange={e => setEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            required
-                            autoComplete="email"
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label className="form-label" htmlFor="password">
-                            Password
-                        </label>
-                        <input
-                            id="password"
-                            type="password"
-                            value={password}
-                            onChange={e => setPassword(e.target.value)}
-                            placeholder="Enter your password"
-                            required
-                            autoComplete="current-password"
-                        />
-                    </div>
-
-                    <button 
-                        type="submit" 
-                        className="btn btn-primary btn-lg w-full"
-                        disabled={isLoading}
-                    >
-                        {isLoading ? (
-                            <>
-                                <span className="spinner"></span>
-                                Signing in...
-                            </>
-                        ) : (
-                            'Sign in'
-                        )}
-                    </button>
-                </form>
+                <button type="button" className="btn btn-primary btn-lg w-full" onClick={launchDemo}>
+                    Launch Interactive Demo
+                </button>
 
                 <div className="auth-footer">
                     <p>
-                        Don't have an account?{' '}
-                        <Link to="/register">Create one</Link>
+                        <Link to="/">Back to overview</Link>
                     </p>
                 </div>
             </div>
