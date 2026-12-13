@@ -17,6 +17,8 @@ Run it when a diff touches any of these:
 
 `removeMemberFromRoom`, `leaveRoom`, `removeRoom`, and `updateMemberRole` are outside this model. A change that only touches them does not need this run. A change that adds a lock, `SERIALIZABLE`, or a unique pair on `room_member` does.
 
+The frontend Demo Mode store (`frontend/src/demo/demoStore.js`) enforces the same caps, but it has one writer (the browser tab) and applies each request synchronously, so it has no race for this model to find. A change that only touches the demo store does not need this run; its caps are covered by `frontend/src/demo/demoStore.test.js`.
+
 ## Run
 
 Java 21 and the vendored TLC jar. From the repo root:

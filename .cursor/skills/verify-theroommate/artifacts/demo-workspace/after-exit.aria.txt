@@ -1,0 +1,123 @@
+- RootWebArea "TheRoommate"
+  - banner
+    - link "TheRoommate"
+      - StaticText "TheRoommate"
+    - navigation
+      - link "TRY DEMO"
+        - StaticText "TRY DEMO"
+  - main
+    - heading "TheRoommate"
+      - StaticText "TheRoommate"
+    - paragraph
+      - StaticText "Chores, bills, and the house calendar. One place."
+    - link "TRY INTERACTIVE DEMO"
+      - StaticText "TRY INTERACTIVE DEMO"
+    - region "Product tour"
+      - tablist "Product surfaces"
+        - tab "ROOM"
+          - StaticText "ROOM"
+        - tab "TODAY"
+          - StaticText "TODAY"
+        - tab "CALENDAR"
+          - StaticText "CALENDAR"
+        - tab "BUDGET"
+          - StaticText "BUDGET"
+      - tabpanel "ROOM"
+        - image "Oak Street room: members Maya, Jordan, and Sam; internet, electric, and water splits; chores on a dated timeline."
+        - paragraph
+          - StaticText "Oak Street — members, a join code, bills split, chores on a timeline."
+    - sectionheader
+      - StaticText "LIVE NOW"
+      - heading "What you can use today"
+        - StaticText "What you can use today"
+    - article
+      - image "My Rooms list showing Oak Street (owner, 3 of 6) and Cedar House (member, 1 of 6), each with a join code."
+      - StaticText "ROOMS"
+      - heading "A digital house, with a door code"
+        - StaticText "A digital house, with a door code"
+      - paragraph
+        - StaticText "Create a room, join with a code, see occupancy and roles. Three rooms per person, six people per room."
+    - article
+      - image "Oak Street room details with members, utility splits, and upcoming chores."
+      - StaticText "ROOM"
+      - heading "Chores rotate. Bills split."
+        - StaticText "Chores rotate. Bills split."
+      - paragraph
+        - StaticText "Assign recurring chores, split utilities by equal or custom share, invite by email. Owner, manager, member."
+    - article
+      - image "Dashboard with chores due today and upcoming bills."
+      - StaticText "TODAY"
+      - heading "What is due, on one screen"
+        - StaticText "What is due, on one screen"
+      - paragraph
+        - StaticText "The dashboard lists chores due today and bills in the next four weeks. Check them off when they are done."
+    - article
+      - image "Shared calendar for August 2026 with events, chores, and bills."
+      - StaticText "CALENDAR"
+      - heading "The house month, not a group chat"
+        - StaticText "The house month, not a group chat"
+      - paragraph
+        - StaticText "Put a house meeting or a guest weekend next to the chores and bills already on the calendar."
+    - article
+      - image "Personal budget overview, receipt upload, and recent grocery entries."
+      - StaticText "BUDGET"
+      - heading "Your receipts, your ledger"
+        - StaticText "Your receipts, your ledger"
+      - paragraph
+        - StaticText "Track personal spending and drop in a receipt photo. This is yours — not the house split (yet)."
+    - sectionheader
+      - StaticText "COMING NEXT"
+      - heading "On the list. Not in the app."
+        - StaticText "On the list. Not in the app."
+    - article
+      - StaticText "COMING"
+      - heading "Shared grocery lists"
+        - StaticText "Shared grocery lists"
+      - paragraph
+        - StaticText "The API can store a house list. There is no grocery screen in the app yet."
+    - article
+      - StaticText "COMING"
+      - heading "Room chat"
+        - StaticText "Room chat"
+      - paragraph
+        - StaticText "Realtime chat is scaffolded and not routed. Keep using the thread you already have."
+    - article
+      - StaticText "COMING"
+      - heading "Friends"
+        - StaticText "Friends"
+      - paragraph
+        - StaticText "Not built. You join a room with a code or an invite email, not a friend graph."
+    - article
+      - StaticText "COMING"
+      - heading "Landlord documents"
+        - StaticText "Landlord documents"
+      - paragraph
+        - StaticText "A later product. This app is for the people who live in the house."
+    - article
+      - StaticText "COMING"
+      - heading "Receipt split to the room"
+        - StaticText "Receipt split to the room"
+      - paragraph
+        - StaticText "Receipts already land in personal budget. Sending a share to roommates is next."
+    - heading "Create a room. Invite with a code or an email."
+      - StaticText "Create a room. Invite with a code or an email."
+    - paragraph
+      - StaticText "Try it now in your browser. No account, no signup."
+    - link "TRY DEMO"
+      - StaticText "TRY DEMO"
+    - link "See the tour"
+      - StaticText "See the tour"
+    - sectionfooter
+      - StaticText "TheRoommate"
+      - paragraph
+        - StaticText "Chores, bills, the house calendar."
+      - navigation
+        - link "TOUR"
+          - StaticText "TOUR"
+        - link "LIVE NOW"
+          - StaticText "LIVE NOW"
+        - link "COMING NEXT"
+          - StaticText "COMING NEXT"
+        - link "TRY DEMO"
+          - StaticText "TRY DEMO"
+      - StaticText "© 2026 TheRoommate"

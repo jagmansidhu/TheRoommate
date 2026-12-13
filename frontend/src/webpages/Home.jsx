@@ -165,8 +165,8 @@ const Home = () => {
                     <p className="hero-line">Chores, bills, and the house calendar. One place.</p>
                 </div>
                 <div className="hero-actions">
-                    <Link to="/register" className="btn btn-primary btn-lg" id="hero-cta-register">
-                        Get started
+                    <Link to="/login" className="btn btn-primary btn-lg" id="hero-cta-register">
+                        Try Interactive Demo
                     </Link>
                 </div>
             </section>
@@ -278,14 +278,14 @@ const Home = () => {
             <section className="cta-band">
                 <div className="cta-inner">
                     <h2>Create a room. Invite with a code or an email.</h2>
-                    <p>Free to start. No landlord portal hiding behind the signup.</p>
+                    <p>Try it now in your browser. No account, no signup.</p>
                     <div className="cta-actions">
-                        <Link to="/register" className="btn btn-primary btn-lg" id="cta-register-btn">
-                            Get started
+                        <Link to="/login" className="btn btn-primary btn-lg" id="cta-register-btn">
+                            Try Demo
                         </Link>
-                        <Link to="/login" className="btn-link" id="cta-login-btn">
-                            Sign in
-                        </Link>
+                        <a href="#tour" className="btn-link" id="cta-tour-btn">
+                            See the tour
+                        </a>
                     </div>
                 </div>
             </section>
@@ -300,8 +300,7 @@ const Home = () => {
                         <a href="#tour">Tour</a>
                         <a href="#live">Live now</a>
                         <a href="#coming">Coming next</a>
-                        <Link to="/register">Get started</Link>
-                        <Link to="/login">Sign in</Link>
+                        <Link to="/login">Try Demo</Link>
                     </nav>
                     <span className="footer-copy">© 2026 TheRoommate</span>
                 </div>

@@ -1,0 +1,4 @@
+feature: gate-open, gate-aliases, gate-launch
+entry: /login (also /register)
+driver: scripts/drive.mjs (headless Chromium), frontend only on http://localhost:3100
+result: gate shown with no credential inputs; Launch Interactive Demo -> /dashboard "Welcome back, Maya", Active Rooms 2

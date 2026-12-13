@@ -1,0 +1,221 @@
+- RootWebArea "TheRoommate"
+  - banner
+    - link "TheRoommate"
+      - StaticText "TheRoommate"
+    - navigation
+      - link "DASHBOARD"
+        - StaticText "DASHBOARD"
+      - link "CALENDAR"
+        - StaticText "CALENDAR"
+      - link "PROFILE"
+        - StaticText "PROFILE"
+      - link "ROOMS"
+        - StaticText "ROOMS"
+      - link "PERSONAL"
+        - StaticText "PERSONAL"
+      - button "EXIT DEMO"
+        - StaticText "EXIT DEMO"
+  - region "Demo Mode"
+    - StaticText "DEMO MODE"
+    - paragraph
+      - StaticText "Exploring Maya's Oak Street demo · Changes save locally in your browser"
+    - button "Reset Demo Data"
+      - StaticText "Reset Demo Data"
+    - button "Exit Demo"
+      - StaticText "Exit Demo"
+  - main
+    - heading "Personal Budget"
+      - StaticText "Personal Budget"
+    - paragraph
+      - StaticText "Track your spending, upload receipts, and manage your budget."
+    - heading "Add Documents"
+      - StaticText "Add Documents"
+    - button "Choose Files: No file chosen DRAG & DROP or click to browse"
+      - button "Choose Files"
+      - strong
+        - StaticText "DRAG & DROP"
+      - StaticText "or click to browse"
+    - heading "Overview"
+      - StaticText "Overview"
+    - combobox
+      - MenuListPopup
+        - option "Jan"
+        - option "Feb"
+        - option "Mar"
+        - option "Apr"
+        - option "May"
+        - option "Jun"
+        - option "Jul"
+        - option "Aug"
+        - option "Sep"
+        - option "Oct"
+        - option "Nov"
+        - option "Dec"
+    - combobox
+      - MenuListPopup
+        - option "2025"
+        - option "2026"
+        - option "2027"
+    - StaticText "MONTHLY BUDGET"
+    - StaticText "$1,200.00"
+    - button "Edit budget"
+    - StaticText "$363.80"
+    - StaticText " spent"
+    - StaticText "$836.20"
+    - StaticText " left"
+    - heading "BY CATEGORY"
+      - StaticText "BY CATEGORY"
+    - StaticText "Groceries"
+    - StaticText "$214.20"
+    - StaticText "Rent & Utilities"
+    - StaticText "$87.50"
+    - StaticText "Food & Dining"
+    - StaticText "$62.10"
+    - heading "Recent Entries"
+      - StaticText "Recent Entries"
+    - button "ADD MANUAL"
+      - StaticText "ADD MANUAL"
+    - table
+      - rowgroup
+        - row
+          - columnheader "DATE"
+            - StaticText "DATE"
+          - columnheader "DESCRIPTION"
+            - StaticText "DESCRIPTION"
+          - columnheader "CATEGORY"
+            - StaticText "CATEGORY"
+          - columnheader "AMOUNT"
+            - StaticText "AMOUNT"
+          - columnheader
+      - row
+        - cell "Dec 6"
+          - StaticText "Dec 6"
+        - cell "Weekly produce & pantry Whole Foods"
+          - StaticText "Weekly produce & pantry"
+          - StaticText "Whole Foods"
+        - cell "Groceries"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$159.40"
+          - StaticText "$159.40"
+        - cell
+          - button
+      - row
+        - cell "Dec 5"
+          - StaticText "Dec 5"
+        - cell "Coffee & pastries Blue Bottle"
+          - StaticText "Coffee & pastries"
+          - StaticText "Blue Bottle"
+        - cell "Food & Dining"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$43.70"
+          - StaticText "$43.70"
+        - cell
+          - button
+      - row
+        - cell "Dec 4"
+          - StaticText "Dec 4"
+        - cell "Noodles with Jordan Pho Hoa"
+          - StaticText "Noodles with Jordan"
+          - StaticText "Pho Hoa"
+        - cell "Food & Dining"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$18.40"
+          - StaticText "$18.40"
+        - cell
+          - button
+      - row
+        - cell "Dec 3"
+          - StaticText "Dec 3"
+        - cell "Electric & water share Oak Street"
+          - StaticText "Electric & water share"
+          - StaticText "Oak Street"
+        - cell "Rent & Utilities"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$59.50"
+          - StaticText "$59.50"
+        - cell
+          - button
+      - row
+        - cell "Dec 2"
+          - StaticText "Dec 2"
+        - cell "Trader Joe's run Trader Joe's"
+          - StaticText "Trader Joe's run"
+          - StaticText "Trader Joe's"
+        - cell "Groceries"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$54.80"
+          - StaticText "$54.80"
+        - cell
+          - button
+      - row
+        - cell "Dec 1"
+          - StaticText "Dec 1"
+        - cell "Internet share Oak Street"
+          - StaticText "Internet share"
+          - StaticText "Oak Street"
+        - cell "Rent & Utilities"
+          - combobox
+            - MenuListPopup
+              - option "Food & Dining"
+              - option "Groceries"
+              - option "Transport"
+              - option "Rent & Utilities"
+              - option "Shopping"
+              - option "Entertainment"
+              - option "Health"
+              - option "Education"
+              - option "Other"
+        - cell "$28.00"
+          - StaticText "$28.00"
+        - cell
+          - button

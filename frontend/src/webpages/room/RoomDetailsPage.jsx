@@ -157,10 +157,12 @@ const RoomDetailsPage = ({
         if (!selectedUtilityId) return;
         try {
             await apiClient.delete(`/api/utility/${selectedUtilityId}`, { withCredentials: true });
-            // Optimistically remove via cache patch
+            // Deleting a bill removes every share and recurrence that shares its groupId.
+            const selected = utilities.find(u => u.id === selectedUtilityId);
+            const isRemoved = (u) => u.id === selectedUtilityId || (selected?.groupId && u.groupId === selected.groupId);
             patchRoomData(room.id, {
-                userUtilities: userUtilities.filter(u => u.id !== selectedUtilityId),
-                utilities: utilities.filter(u => u.id !== selectedUtilityId),
+                userUtilities: userUtilities.filter(u => !isRemoved(u)),
+                utilities: utilities.filter(u => !isRemoved(u)),
             });
             refreshUserUtilities();
             setShowRemoveUtilityModal(false);

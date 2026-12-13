@@ -1,0 +1,5 @@
+feature: create-cancel, create-save, create-cap, rooms-join (duplicate), rooms-leave, dashboard-toggle
+entry: /rooms?manage=true (after /login -> Launch Interactive Demo)
+driver: scripts/drive.mjs (headless Chromium), frontend only on http://localhost:3100
+result: dashboard toggle of "Vacuum living room" is checked on /rooms/room-oak-street; joining OAK-3F19 shows "already a member";
+        Discard Cottage not saved; Verify Cottage saved and still listed after reload; Fourth refused "at most 3 rooms"; Leave on Cedar House removes it

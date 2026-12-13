@@ -6,10 +6,8 @@
 #   2. package*.json        — changes only when deps added/removed
 #   3. npm install          — re-runs only when packages change
 #   4. src/ + public/       — changes on every commit  ← cache busts here
-#   5. ARG/ENV (n8n URL)    — changes on env reconfiguration (AFTER src copy
-#                             so a URL change doesn't bust the npm install layer)
-#   6. npm run build        — re-runs when src or the n8n URL changes
-# The API URL is not baked into the bundle. nginx reads it at container start.
+#   5. npm run build        — re-runs when src changes
+# The app runs in Demo Mode: a static SPA with no API, so no build args are needed.
 # ──────────────────────────────────────────────────────────────
 
 # ── Stage 1: build ──────────────────────────────────────────
@@ -23,12 +21,6 @@ RUN npm install --legacy-peer-deps
 # [FAST] Source — changes on every commit; intentionally after npm install
 COPY public/ public/
 COPY src/ src/
-
-# [VARIABLE] The API URL is a runtime proxy target, not a browser origin.
-# An empty base URL makes the bundle call this host. nginx forwards /api and /user.
-ARG REACT_APP_N8N_WEBHOOK_URL
-ENV REACT_APP_N8N_WEBHOOK_URL=$REACT_APP_N8N_WEBHOOK_URL
-ENV REACT_APP_BASE_API_URL=
 
 RUN npm run build
 
@@ -51,11 +43,10 @@ RUN echo 'pid /tmp/nginx.pid;' > /etc/nginx/nginx.conf && \
     echo '  include /etc/nginx/conf.d/*.conf;' >> /etc/nginx/nginx.conf && \
     echo '}' >> /etc/nginx/nginx.conf
 
-# [SLOW] nginx site config template + start script — rarely change.
-# start-nginx.sh renders the template into conf.d on every start, filling in the API URL and DNS resolver.
-COPY nginx.conf /etc/nginx/default.conf.template
-COPY start-nginx.sh /usr/local/bin/start-nginx.sh
-RUN chmod 755 /usr/local/bin/start-nginx.sh
+# [SLOW] nginx site config — rarely changes. CMD renders $PORT into it in place. Keep it at this path:
+# a start command set on the Railway service replaces CMD and reads this file, and with the config
+# anywhere else nginx never starts and the /health check fails.
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 RUN mkdir -p /var/run/nginx /var/cache/nginx /var/log/nginx /tmp && \
     chown -R appuser:appgroup /usr/share/nginx/html /var/cache/nginx /var/log/nginx /etc/nginx/conf.d /var/run/nginx /tmp && \
@@ -66,4 +57,4 @@ COPY --from=build /app/build .
 
 USER appuser
 EXPOSE 80
-CMD ["/usr/local/bin/start-nginx.sh"]
+CMD ["/bin/sh", "-c", "export PORT=${PORT:-80} && envsubst '$PORT' < /etc/nginx/conf.d/default.conf > /tmp/default.conf && mv /tmp/default.conf /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]

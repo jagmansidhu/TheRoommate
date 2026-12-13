@@ -22,7 +22,9 @@ const JoinRoomModal = ({ show, onClose, onRoomJoined }) => {
             onClose();
         } catch (err) {
             console.error('Error joining room:', err);
-            setError('Failed to join room. Please check the room code.');
+            const data = err.response?.data;
+            const message = typeof data === 'string' ? data : data?.message;
+            setError(message || 'Failed to join room. Please check the room code.');
         } finally {
             setLoading(false);
         }
@@ -52,7 +54,7 @@ const JoinRoomModal = ({ show, onClose, onRoomJoined }) => {
                             required
                         />
                         <br/>
-                        <small>Ask the head roommate for the room code</small>
+                        <small>Try demo code MAP-4B71 or ask the head roommate for the room code</small>
                     </div>
                     <div className="modal-actions">
                         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>

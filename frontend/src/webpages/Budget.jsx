@@ -107,6 +107,9 @@ const Budget = () => {
     const [uploading, setUploading] = useState(false);
     const [toast, setToast]       = useState(null);
     const inputRef                = useRef(null);
+    const pollRef                 = useRef(null);
+
+    useEffect(() => () => clearInterval(pollRef.current), []);
 
     // Budget data state
     const [stats, setStats] = useState(null);
@@ -212,20 +215,33 @@ const Budget = () => {
         files.forEach(f => formData.append('files[]', f, f.name));
 
         try {
-            await apiClient.post('/api/budget/upload', formData, {
+            const res = await apiClient.post('/api/budget/upload', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
 
-            showToast('success', `${files.length} file(s) uploaded! Waiting for entries to appear…`);
-            setFiles([]);
-
             const cacheKey = `budget-${filterYear}-${filterMonth}`;
             localStorage.removeItem(cacheKey);
+            setFiles([]);
+
+            // Demo Mode parses receipts locally and returns the new entries right away.
+            if (res?.data?.demoParsed) {
+                // Entries land in their own month, which may not be the one on screen.
+                (res.data.entries || []).forEach((entry) => {
+                    const d = new Date(entry.paymentDate || entry.submittedAt);
+                    if (!Number.isNaN(d.getTime())) localStorage.removeItem(`budget-${d.getFullYear()}-${d.getMonth() + 1}`);
+                });
+                await loadBudgetData(true);
+                showToast('success', 'Receipt added to your demo budget!');
+                return;
+            }
+
+            showToast('success', `${files.length} file(s) uploaded! Waiting for entries to appear…`);
 
             const prevCount = entries.length;
             let attempts = 0;
             const maxAttempts = 18;
 
+            clearInterval(pollRef.current);
             const poll = setInterval(async () => {
                 attempts++;
                 try {
@@ -249,9 +265,10 @@ const Budget = () => {
                     clearInterval(poll);
                 }
             }, 5000);
+            pollRef.current = poll;
 
         } catch (err) {
-            const msg = err?.response?.data || 'Upload failed. Please try again.';
+            const msg = err?.response?.data?.message || err?.response?.data || 'Upload failed. Please try again.';
             showToast('error', typeof msg === 'string' ? msg : 'Upload failed. Please try again.');
         } finally {
             setUploading(false);

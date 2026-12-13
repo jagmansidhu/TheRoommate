@@ -1,0 +1,18 @@
+- RootWebArea "TheRoommate"
+  - banner
+    - link "TheRoommate"
+      - StaticText "TheRoommate"
+    - navigation
+      - link "TRY DEMO"
+        - StaticText "TRY DEMO"
+  - main
+    - StaticText "DEMO MODE · BACKEND OFFLINE"
+    - heading "Explore TheRoommate"
+      - StaticText "Explore TheRoommate"
+    - paragraph
+      - StaticText "The live backend is paused right now, so sign-in and sign-up are switched off. You can still try the whole app in your browser with a seeded demo house."
+    - button "LAUNCH INTERACTIVE DEMO"
+      - StaticText "LAUNCH INTERACTIVE DEMO"
+    - paragraph
+      - link "Back to overview"
+        - StaticText "Back to overview"

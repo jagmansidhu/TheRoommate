@@ -11,7 +11,15 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
 - Core room domain is orchestrated in `backend/src/main/java/com/roomate/app/service/implementation/RoomServiceImplt.java` with `RoomEntity` and `RoomMemberEntity`.
 - Room rules are enforced server-side (not UI): max 3 rooms/user, max 6 members/room, role-gated membership actions.
 - Frontend state is centralized in `frontend/src/App.jsx`; pages are expected to mutate cached app data helpers rather than refetching broadly.
-- Use `frontend/src/apiClient.js` for HTTP (`withCredentials: true`, base URL from `REACT_APP_BASE_API_URL`).
+- **The frontend currently runs as a standalone Demo Mode** (see below). `frontend/src/apiClient.js` keeps the axios-style `get/post/put/patch/delete` surface but answers every call from `frontend/src/demo/demoStore.js`; it makes no network requests. `backend/` stays in the repo and in CI, but is offline in production.
+
+## Demo Mode (frontend)
+- `frontend/src/demo/demoFixtures.js`: `createInitialDemoState(now)` seeds Maya Patel (`maya@oakstreet.demo`) with Oak Street (`OAK-3F19`, head roommate, 3 members) and Cedar House (`CED-8A22`, roommate), plus a joinable Maple Loft (`MAP-4B71`). Chores, utilities, events and budget entries are dated relative to `now` so pages are never empty.
+- `frontend/src/demo/demoStore.js`: localStorage state under `theroommate_demo_state_v1` (in-memory fallback when storage throws, re-seeds on corrupt JSON). `handleDemoRequest` implements every `/user/*` and `/api/*` route the pages call, with the backend's DTO shapes and rules (3 rooms/user, 6 members/room, head roommate cannot leave, equal/custom utility splits, recurring chores). Errors reject axios-style (`err.response.status`, `err.response.data.message`). When a page calls a new endpoint, add a route here or it rejects with 404. The rules are hand-copied from `RoomServiceImplt`/`ChoreServiceImplt`/`UtilityServiceImplt`; the parity table at the top of `demoStore.test.js` maps each route to its backend method, so update it (and its tests) when a backend rule changes.
+- Session: `theroommate_demo_session` only (the old live app's `appAuth` does not count). `AuthProvider` calls `initDemoSession()` synchronously before other providers read caches: without a session it clears leftover client caches (`appAuth`, `appUser`, ...); with a session seeded on an earlier day (`seededAt`) it re-seeds. `login()`/`logout()` call `startDemoSession()`/`exitDemoSession()`; launching without a running session from today always starts from a fresh seed.
+- `/login`, `/register` and `/verify` all render the Demo Mode gate (`frontend/src/webpages/auth/Login.jsx`) with a single **Launch Interactive Demo** button.
+- `frontend/src/component/DemoBanner.jsx` sits under the signed-in navbar. **Reset Demo Data** calls `resetDemo()` from `useAppData()`, which re-seeds the store, clears client caches (`app*`, `budget-*`, `hasSeenOnboarding`) and bumps `demoVersion`, the key on `<main>`, so the current page remounts. **Exit Demo** ends the session and routes to `/`.
+- Member matching in the UI uses `member.userId === user.email`, so seeded members set both `userId` and `email` to the email, and chores use the email in `assignedToMemberName`.
 
 ## Auth and Request Flow
 - `/user/login` (`AuthController`) returns token and sets HttpOnly `jwt` cookie.
@@ -21,17 +29,16 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
   sent via `X-CSRF-TOKEN` header on state-changing requests. See `CSRF_PROTECTION.md` for the plan.
   Re-enable before production hardening.
   - Excluded endpoints (when re-enabled): `/user/login`, `/user/register`, `/user/logout`, `/user/status`, `/user/verify`.
-- Frontend boot path is `/user/status` -> `/api/get-user` -> `/api/profile-status` (see `frontend/src/App.jsx`).
-  - `/user/status` GET would trigger CSRF token generation on client once re-enabled.
-- `apiClient.js` is wired to add the CSRF token to POST/PUT/DELETE/PATCH requests via interceptor (no-op today while CSRF is off).
+- This section describes the backend. In Demo Mode the frontend does not call it: auth state comes from the local demo session, and there is no cookie, JWT or CSRF handling in `apiClient.js`. Restoring the live backend means swapping `apiClient.js` back to an axios instance (`withCredentials: true`, base URL from `REACT_APP_BASE_API_URL`) and restoring the `/user/status` check in `AuthProvider`.
 - `frontend/src/component/userProfileRedirection.jsx` still uses Auth0 hooks; treat this as mixed/legacy auth context.
 
 ## Developer Workflows
 - Backend local: `cd backend && mvn spring-boot:run` (requires one Postgres; no Redis).
 - Backend docker stack: `cd backend && docker compose up` (API 8085, Postgres→5433).
 - Backend tests: `cd backend && mvn test` (H2 + `test` profile from `backend/src/test/resources/application-test.yml`).
-- Frontend local: `cd frontend && npm start`; build: `npm run build`; tests: `npm test`.
-- Production: deployed via Railway using `frontend/railway.json` and `backend/railway.json` (each pointing to their own Dockerfile).
+- Frontend local: `cd frontend && npm start` (no backend needed); build: `npm run build`; tests: `npm test -- --watchAll=false`. Install with `npm ci --legacy-peer-deps`.
+- Frontend tests use Jest with React 19 `createRoot` + `act` (no Testing Library). `package.json` maps `react-router/dom` for Jest 27, and test files importing the router polyfill `TextEncoder` from `util` before requiring it.
+- Production: only the frontend is deployed (Railway, `frontend/railway.json`, static nginx). `backend/railway.json` remains for when the backend comes back online.
 
 ## Project-Specific Conventions
 - Service implementation names are intentionally inconsistent (`*Implt`, `*Impl`, `UserServiceImplementation`); match existing naming in touched area.
@@ -55,6 +62,6 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
 - Backend required: all five `POSTGRESQL_*` (host/port/database/username/password) or Railway's `PG*` equivalents (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`), never a mix (`DatasourceEnvironmentValidator` fails startup on a partial or blank `POSTGRESQL_*` set), and `JWT_KEY` (>=32 chars).
 - Backend email (optional, needed for invites): `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_ID`, `EMAIL_PASSWORD`.
 - Backend optional: `ACTIVE_PROFILE` (`prod`/`dev`), `PORT` (Railway-injected) then `CONTAINER_PORT` (default `8085`), `RATE_LIMIT_ENABLED` (default `true`), `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_TOKEN`, `CORS_ALLOWED_ORIGINS`.
-- Frontend build-time: `REACT_APP_BASE_API_URL` (required), `REACT_APP_N8N_WEBHOOK_URL` (optional).
+- Frontend: none in Demo Mode. nginx only substitutes `PORT`.
 - Full variable table: see `DEPLOY.md`.
 

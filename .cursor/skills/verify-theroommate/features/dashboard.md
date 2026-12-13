@@ -1,35 +1,35 @@
 # Dashboard
 
-The dashboard shows the signed-in person's email and how many rooms, chores due today, and upcoming bills they have.
+The dashboard greets the signed-in demo user by first name and shows how many chores are due today, upcoming bills, active rooms and chores completed this week. Chore and bill checkboxes save to the demo store.
 
 ## Sub-features
 
-- `dashboard-open` shows the dashboard for the seeded user.
-- `dashboard-counts` shows `Active Rooms` as `1` for that user.
+- `dashboard-open` shows the dashboard for Maya after launching the demo.
+- `dashboard-counts` shows `Chores Due Today` `1`, `Upcoming Bills` `3`, `Active Rooms` `2`, `Completed This Week` `3` on the seed.
+- `dashboard-toggle` marks `Vacuum living room` complete; the room page for Oak Street shows it checked too.
 - `dashboard-nav` returns to the dashboard from the header.
 
 ## How to get to it (user POV)
 
-- Sign in. The app opens `/dashboard`.
+- Launch the demo from `/login`. The app opens `/dashboard`.
 - Choose `Dashboard` in the header.
-- Choose the `TheRoommate` logo in the header while signed in.
+- Choose the `TheRoommate` logo in the header while in the demo.
 
 ## Driving it with verify-theroommate
 
 Preconditions:
 
 - `doctor: ok`.
-- Signed in as `test1@example.com` through the sign-in recipe. The browser shows `Dashboard`.
+- Demo launched from `/login` with the seed untouched (or `Reset Demo Data` chosen first).
 
-- **Read the header.** The heading is `Dashboard`. The line under it is `Welcome back, test1@example.com`. The header contains `Dashboard`, `Calendar`, `Profile`, `Rooms`, `Personal`, and `Logout`.
-- **Read the counts.** The stat labeled `Active Rooms` shows `1`. `Chores Due Today` and `Upcoming Bills` are visible. Their numbers come from due dates, so do not require a specific chore name.
-- **Header entry.** Choose `Rooms`, then choose `Dashboard` in the header. The heading is `Dashboard` again. With one seeded room, `Rooms` itself opens the room detail. That is expected. The return trip is the dashboard entry under test.
-- **Confirm stored rooms.** `GET http://localhost:18085/api/rooms` with the seeded cookie includes `University House`.
-- **Proof.** Save `artifacts/dashboard/home.aria.txt` and `artifacts/dashboard/home.png`. `notes.txt` records `dashboard-counts` and the entry `header Dashboard`. The screenshot shows `TheRoommate`, `Dashboard`, `test1@example.com`, and `Active Rooms`.
+- **Read the header.** The heading is `Dashboard`. The line under it is `Welcome back, Maya`. The header contains `Dashboard`, `Calendar`, `Profile`, `Rooms`, `Personal` and `Exit Demo`. The Demo Mode banner sits under it.
+- **Read the counts.** `Active Rooms` is `2`. `Chores Due Today` lists `Vacuum living room`. `Upcoming Bills` lists `Internet` ($28.00), `Electric` ($41.50) and `Water` ($18.00, checked).
+- **Toggle.** Check `Vacuum living room`. Open `/rooms/room-oak-street`; under `Upcoming Chores` the same chore is checked.
+- **Header entry.** Choose `Rooms`, then `Dashboard`. The heading is `Dashboard` again.
+- **Proof.** `artifacts/demo-gate/dashboard.png` and `.aria.txt` from the gate recipe show `TheRoommate`, `Dashboard`, `Welcome back, Maya` and `Active Rooms`. `notes.txt` records `dashboard-counts`.
 
 ## Gotchas
 
-- Onboarding (`Welcome to DaRoommate`) replaces this page when the client believes there are zero rooms and `localStorage.hasSeenOnboarding` is not `true`. Treat onboarding as a failed dashboard proof.
-- A fresh sign-in currently always takes this path. `App.jsx` stores `appRooms` as `{"data":[],"cachedAt":...}` before the load effect reads it, and that effect only fetches when the stored value is missing or the literal `[]`. No `/api/rooms` request is made. The seeded room is still on the API. Do not mark `dashboard-counts` verified from onboarding.
-- `Active Rooms` is the rooms array length. A stale `localStorage.appRooms` from another origin does not apply here, because this stack is port 3100. Do not copy site data from port 3000.
-- Chore due dates in the seed are relative to the boot time. `Chores Due Today` may be `0`. That is not a failed dashboard.
+- Seed dates are relative to the moment the demo state was first created, not to now. A state created yesterday shows yesterday's chore as overdue and `Chores Due Today` as `0`. Choose `Reset Demo Data` to re-seed for today.
+- Onboarding (`Welcome to DaRoommate`) appears only if Maya leaves or deletes every room and has not dismissed it. It is not a failed dashboard after that, but it is with the seed.
+- The welcome line uses `firstName`. If the profile recipe changed the first name, the greeting follows it.
