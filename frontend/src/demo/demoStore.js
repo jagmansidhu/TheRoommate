@@ -53,9 +53,6 @@ const clearClientCaches = () => {
     }
 };
 
-// ---------------------------------------------------------------------------
-// State
-
 export const loadState = () => {
     const raw = storageGet(STATE_KEY);
     if (raw) {
@@ -74,9 +71,6 @@ export const loadState = () => {
 export const saveState = (state) => {
     storageSet(STATE_KEY, JSON.stringify(state));
 };
-
-// ---------------------------------------------------------------------------
-// Session
 
 // The seed is dated against the day it was created; older seeds have drifted out of
 // the dashboard, utility and budget windows.
@@ -118,9 +112,6 @@ export const initDemoSession = () => {
     if (!isSeededToday(loadState())) resetDemoData();
     return true;
 };
-
-// ---------------------------------------------------------------------------
-// Helpers
 
 // Callers interpolate raw input into the URL, so a literal `%` must not throw.
 const safeDecode = (value) => {
@@ -247,7 +238,6 @@ const fileList = (data) => {
     return [];
 };
 
-// ---------------------------------------------------------------------------
 // Routes: [method, pattern, handler(state, ctx) -> { data, persist? }]
 
 const routes = [
