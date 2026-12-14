@@ -1,12 +1,18 @@
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../App';
+import { getGoogleSignInUrl, describeOAuthError } from './googleSignIn';
 import '../../styling/Components.css';
 
 // The live backend is offline, so /login, /register and /verify all show this
-// Demo Mode gate instead of an account form.
+// Demo Mode gate instead of an account form. "Continue with Google" appears only
+// when REACT_APP_GOOGLE_AUTH_URL is set at build time; ?oauthError=<code> from a
+// failed Google sign-in shows a fixed alert message.
 const Login = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { login } = useAuth();
+    const googleUrl = getGoogleSignInUrl();
+    const oauthError = describeOAuthError(new URLSearchParams(location.search).get('oauthError'));
 
     const launchDemo = () => {
         login();
@@ -25,9 +31,20 @@ const Login = () => {
                     </p>
                 </div>
 
+                {oauthError && <div className="auth-alert" role="alert">{oauthError}</div>}
+
                 <button type="button" className="btn btn-primary btn-lg w-full" onClick={launchDemo}>
                     Launch Interactive Demo
                 </button>
+
+                {googleUrl && (
+                    <>
+                        <div className="auth-divider" aria-hidden="true"><span>or</span></div>
+                        <a className="btn btn-secondary btn-lg w-full auth-google-btn" href={googleUrl}>
+                            Continue with Google
+                        </a>
+                    </>
+                )}
 
                 <div className="auth-footer">
                     <p>

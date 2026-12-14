@@ -1,4 +1,6 @@
-feature: gate-open, gate-aliases, gate-launch
-entry: /login (also /register)
+feature: gate-open, gate-aliases, gate-launch, gate-oauth-error, gate-google-hidden
+entry: /login (also /register, /login?oauthError=access_denied)
 driver: scripts/drive.mjs (headless Chromium), frontend only on http://localhost:3100
 result: gate shown with no credential inputs; Launch Interactive Demo -> /dashboard "Welcome back, Maya", Active Rooms 2
+result: /login?oauthError=access_denied shows alert "Google sign-in was cancelled." above Launch Interactive Demo; no "Continue with Google" with REACT_APP_GOOGLE_AUTH_URL unset (oauth-error.png)
+also checked: ?oauthError=server_error shows "Google sign-in failed. Please try again." without the raw code; with REACT_APP_GOOGLE_AUTH_URL exported before launch.sh, /login shows an "or" divider and a "Continue with Google" link below the Launch button

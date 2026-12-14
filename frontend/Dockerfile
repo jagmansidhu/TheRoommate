@@ -7,7 +7,8 @@
 #   3. npm install          — re-runs only when packages change
 #   4. src/ + public/       — changes on every commit  ← cache busts here
 #   5. npm run build        — re-runs when src changes
-# The app runs in Demo Mode: a static SPA with no API, so no build args are needed.
+# The app runs in Demo Mode: a static SPA with no API. The only optional build arg is
+# REACT_APP_GOOGLE_AUTH_URL (shows "Continue with Google" on /login); empty keeps the pure Demo Mode gate.
 # ──────────────────────────────────────────────────────────────
 
 # ── Stage 1: build ──────────────────────────────────────────
@@ -21,6 +22,10 @@ RUN npm install --legacy-peer-deps
 # [FAST] Source — changes on every commit; intentionally after npm install
 COPY public/ public/
 COPY src/ src/
+
+# CRA inlines REACT_APP_* at build time. Empty means no Google button.
+ARG REACT_APP_GOOGLE_AUTH_URL=
+ENV REACT_APP_GOOGLE_AUTH_URL=$REACT_APP_GOOGLE_AUTH_URL
 
 RUN npm run build
 

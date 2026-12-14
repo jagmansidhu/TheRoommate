@@ -749,6 +749,42 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   color: var(--lp-ink);
 }
 
+.auth-alert {
+  display: block;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--lp-orange);
+  border-radius: 4px;
+  font-family: var(--f-body);
+  font-size: 0.82rem;
+  color: var(--lp-ink);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  font-family: var(--f-label);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--lp-ink-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--lp-rule);
+}
+
+.auth-google-btn {
+  display: flex;
+  justify-content: center;
+  text-decoration: none;
+}
+
 /* ==========================================
    Responsive Adjustments
    ========================================== */
