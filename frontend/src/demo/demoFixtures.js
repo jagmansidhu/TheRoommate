@@ -1,7 +1,6 @@
 // Seed data for Demo Mode: Maya Patel's Oak Street and Cedar House workspace.
 // Shapes follow the backend DTOs so the existing pages render it unchanged.
 // Dates are relative to `now`, so the dashboard and calendar are never empty.
-// Grocery lists come from demoGroceries' createDemoGroceryLists, stored as `groceryLists`.
 import { createDemoGroceryLists } from './demoGroceries';
 
 export const DEMO_USER_EMAIL = 'maya@oakstreet.demo';
