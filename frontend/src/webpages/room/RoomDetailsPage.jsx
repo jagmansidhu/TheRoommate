@@ -11,6 +11,7 @@ import RemoveChoreModal from './modals/RemoveChoreModal';
 import ChoreModal from './modals/ChoreModal';
 import InviteModal from './modals/InviteModal';
 import DeleteConfirmModal from './modals/DeleteConfirmModal';
+import GroceryListSection from './grocery/GroceryListSection';
 
 
 const RoomDetailsPage = ({
@@ -476,6 +477,9 @@ const RoomDetailsPage = ({
                     </section>
                 </div>
             </div>
+
+            {/* ── Grocery list (every member) ── */}
+            <GroceryListSection key={room.id} room={room} currentUserEmail={user?.email} />
 
             {/* ── Management ── */}
             {(isAssistantRoommate || isHeadRoommate) && (

@@ -1,0 +1,140 @@
+- RootWebArea "TheRoommate"
+  - banner
+    - link "TheRoommate"
+      - StaticText "TheRoommate"
+    - navigation
+      - link "DASHBOARD"
+        - StaticText "DASHBOARD"
+      - link "CALENDAR"
+        - StaticText "CALENDAR"
+      - link "PROFILE"
+        - StaticText "PROFILE"
+      - link "ROOMS"
+        - StaticText "ROOMS"
+      - link "PERSONAL"
+        - StaticText "PERSONAL"
+      - button "EXIT DEMO"
+        - StaticText "EXIT DEMO"
+  - region "Demo Mode"
+    - StaticText "DEMO MODE"
+    - paragraph
+      - StaticText "Exploring Maya's Oak Street demo · Changes save locally in your browser"
+    - button "Reset Demo Data"
+      - StaticText "Reset Demo Data"
+    - button "Exit Demo"
+      - StaticText "Exit Demo"
+  - main
+    - navigation
+      - button "ROOMS"
+        - image
+        - StaticText "ROOMS"
+    - StaticText "YOUR ROOM · "
+    - StaticText "MEMBER"
+    - heading "Cedar House"
+      - StaticText "Cedar House"
+    - image
+    - StaticText "88 Cedar Ave"
+    - StaticText "1"
+    - StaticText " "
+    - StaticText "of 6"
+    - StaticText "MEMBERS"
+    - code
+      - StaticText "CED-8A22"
+    - heading "Members"
+      - StaticText "Members"
+    - StaticText "M"
+    - StaticText "Maya Patel"
+    - StaticText "YOU"
+    - StaticText "MEMBER"
+    - button "LEAVE"
+      - StaticText "LEAVE"
+    - heading "Your Utilities (Next 4 Weeks)"
+      - StaticText "Your Utilities (Next 4 Weeks)"
+    - paragraph
+      - StaticText "No utilities assigned to you in the next 4 weeks."
+    - heading "Upcoming Chores"
+      - StaticText "Upcoming Chores"
+    - image
+    - paragraph
+      - StaticText "No chores in the next 4 weeks"
+    - region "Grocery List"
+      - heading "Grocery List"
+        - StaticText "Grocery List"
+      - LabelText
+        - StaticText "Grocery list"
+      - combobox "Grocery list"
+        - MenuListPopup
+          - option "Weekend supplies · Active"
+      - form
+        - LabelText
+          - StaticText "New list name"
+        - textbox "New list name"
+        - button "CREATE LIST"
+          - StaticText "CREATE LIST"
+      - form
+        - LabelText
+          - StaticText "ITEM NAME"
+        - textbox "Item name"
+        - LabelText
+          - StaticText "QUANTITY"
+        - textbox "Quantity"
+        - LabelText
+          - StaticText "ESTIMATED PRICE"
+        - textbox "Estimated price"
+        - button "ADD ITEM"
+          - StaticText "ADD ITEM"
+      - heading "TO BUY"
+        - StaticText "TO BUY"
+      - list
+        - listitem
+          - StaticText "Charcoal"
+          - StaticText "Added by "
+          - StaticText "Maya Patel"
+          - StaticText "est. $9.99"
+          - button "Mark bought: Charcoal"
+            - StaticText "BOUGHT"
+          - button "Remove Charcoal"
+            - StaticText "REMOVE"
+        - listitem
+          - StaticText "Lemonade"
+          - StaticText "Added by "
+          - StaticText "Former roommate"
+          - StaticText "No estimate"
+          - button "Mark bought: Lemonade"
+            - StaticText "BOUGHT"
+      - heading "BOUGHT"
+        - StaticText "BOUGHT"
+      - paragraph
+        - StaticText "Nothing bought yet."
+      - DescriptionList
+        - term "SPENT"
+          - StaticText "SPENT"
+        - definition
+          - StaticText "$0.00"
+        - term "ESTIMATED REMAINING"
+          - StaticText "ESTIMATED REMAINING"
+        - definition
+          - StaticText "$9.99"
+      - heading "COST BY REQUESTER"
+        - StaticText "COST BY REQUESTER"
+      - paragraph
+        - StaticText "Nothing bought yet."
+      - heading "RECEIPTS"
+        - StaticText "RECEIPTS"
+      - paragraph
+        - StaticText "No receipts attached."
+      - form
+        - LabelText
+          - StaticText "RECEIPT FILE"
+        - button "Receipt file"
+        - LabelText
+          - StaticText "RECEIPT TOTAL"
+        - textbox "Receipt total"
+        - button "ATTACH RECEIPT"
+          - StaticText "ATTACH RECEIPT"
+      - paragraph
+        - StaticText "Demo Mode keeps each receipt's name, size and total, not the file itself."
+      - button "MARK SHOPPING DONE"
+        - StaticText "MARK SHOPPING DONE"
+      - button "DELETE LIST"
+        - StaticText "DELETE LIST"

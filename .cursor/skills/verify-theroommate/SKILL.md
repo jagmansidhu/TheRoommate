@@ -47,7 +47,7 @@ node .cursor/skills/verify-theroommate/scripts/drive.mjs --out .cursor/skills/ve
   goto:/login click:"Launch Interactive Demo" wait:"Welcome back, Maya" snap:dashboard
 ```
 
-Steps are `goto:`, `click:`, `fill:Label=value`, `check:`, `checked:`, `wait:`, `absent:`, `url:` and `snap:` (see the header of `drive.mjs`). Each run starts with an empty browser profile, so each run starts at `/login`. On failure it writes `failure.png` to the output directory. Set `CHROME_BIN` if `chromium-browser` is not on `PATH`.
+Steps are `goto:`, `click:`, `fill:Label=value`, `upload:Label=path`, `check:`, `checked:`, `wait:`, `absent:`, `url:` and `snap:` (see the header of `drive.mjs`). Each run starts with an empty browser profile, so each run starts at `/login`. On failure it writes `failure.png` to the output directory. Set `CHROME_BIN` if `chromium-browser` is not on `PATH`.
 
 ## Evidence
 

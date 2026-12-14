@@ -44,3 +44,4 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Dashboard](./dashboard.md) covers Maya's greeting, home counts and completion toggles.
 - [Rooms](./rooms.md) covers the room list, room detail, joining by code and leaving.
 - [Create a room](./create-room.md) covers the create-room modal, a saved room and the 3-room cap.
+- [Groceries](./groceries.md) covers the room grocery list, adding items with prices, marking bought, receipts and role limits.

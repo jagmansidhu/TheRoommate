@@ -23,12 +23,13 @@ import apiClient from '../apiClient';
 // | DELETE /api/rooms/:memberId/leave/:roomId  | RoomServiceImplt.leaveRoom                | room stays joinable by code afterwards         |
 // | DELETE /api/rooms/:roomId/delete-room      | RoomServiceImplt.removeRoom (cascade)     | none                                           |
 // | PUT    /api/rooms/:roomId/members/:id/role | RoomServiceImplt.updateMemberRole         | none                                           |
-// | DELETE /api/rooms/:roomId/members/:id      | RoomServiceImplt.removeMemberFromRoom     | none (no ledger/grocery data in the demo)      |
+// | DELETE /api/rooms/:roomId/members/:id      | RoomServiceImplt.removeMemberFromRoom     | grocery refs cleared as in RoomServiceImplt; no ledger data in the demo |
 // | POST   /api/rooms/invite                   | RoomServiceImplt.inviteUserToRoom         | no email is sent                               |
 // | POST   /api/chores/room/:roomId            | ChoreServiceImplt.distributeChores        | first due date is today 20:00                  |
 // | DELETE /api/chores/room/:roomId/type/:name | ChoreServiceImplt.deleteChoresByType      | none                                           |
 // | POST   /api/utility/create                 | UtilityServiceImplt.createUtility         | cent remainder goes to the first members       |
 // | POST   /api/budget/upload                  | n8n receipt parser                        | parsed locally and returned at once            |
+// | /api/rooms/:roomId/groceries, /api/groceries/** | GroceryServiceImpl                   | see demoGroceries.test.js                      |
 
 const get = (url) => apiClient.get(url).then((r) => r.data);
 const statusOf = (promise) => promise.then(() => 200, (err) => err.response.status);

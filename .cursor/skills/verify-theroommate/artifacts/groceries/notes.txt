@@ -1,0 +1,16 @@
+Feature: groceries (features/groceries.md)
+Entry point: /login -> Launch Interactive Demo -> /rooms/room-oak-street (Grocery List card); /rooms/room-cedar-house for roles.
+Driven with scripts/drive.mjs on 2026-12-14, seed from a fresh launch. Every step passed ("drive: ok").
+
+Sub-features and proof (accessibility snapshots; the card is below the 900px fold, so viewport PNGs do not show it):
+- groceries-view     view.aria.txt            Weekly groceries · Active, Spent $6.78, Estimated remaining $20.24
+- groceries-add      add-reload.aria.txt      Bananas (est. $1.29) still listed after navigating back to the room
+- groceries-buy      buy.aria.txt             Oat milk bought at 5.25, Bought by Maya Patel, Spent $12.03
+- groceries-undo     (wait:$6.78 after Mark not bought: Oat milk)
+- groceries-remove   (absent:Dish soap after Remove Dish soap)
+- groceries-receipt  receipt.aria.txt, receipt-reload.aria.txt   gr-receipt.png, $23.10, Attached by Maya Patel; listed after reload
+- groceries-complete complete.aria.txt        Weekly groceries · Completed, no Add Item
+- groceries-roles    roles.aria.txt, cedar-roles.png   no Archive List, Remove Charcoal present, no Remove Lemonade
+
+oak-street-grocery.png: full-height (1280x2300) screenshot of the Oak Street page with the Grocery List card,
+taken with a /tmp copy of drive.mjs whose viewport height was raised; Coffee beans shows the inline price confirm.

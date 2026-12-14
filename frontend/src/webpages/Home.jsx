@@ -96,10 +96,6 @@ const LIVE_FEATURES = [
 
 const COMING_FEATURES = [
     {
-        title: 'Shared grocery lists',
-        copy: 'The API can store a house list. There is no grocery screen in the app yet.',
-    },
-    {
         title: 'Room chat',
         copy: 'Realtime chat is scaffolded and not routed. Keep using the thread you already have.',
     },

@@ -1,6 +1,7 @@
 // Browser-only Demo Mode backend. Every endpoint the frontend calls is served
 // from a localStorage-backed state object, so the app never makes a network request.
 import { createInitialDemoState, localIso } from './demoFixtures';
+import { clearGroceryMember, createGroceryRoutes, removeRoomGroceries } from './demoGroceries';
 
 export const STATE_KEY = 'theroommate_demo_state_v1';
 export const SESSION_KEY = 'theroommate_demo_session';
@@ -212,6 +213,7 @@ const removeRoomData = (state, roomId) => {
     state.chores = state.chores.filter((c) => c.roomId !== roomId);
     state.utilities = state.utilities.filter((u) => u.roomId !== roomId);
     state.events = state.events.filter((e) => e.rooms?.id !== roomId);
+    removeRoomGroceries(state, roomId);
 };
 
 const entryDate = (entry) => new Date(entry.paymentDate || entry.submittedAt);
@@ -345,6 +347,7 @@ const routes = [
         state.rooms = state.rooms.filter((r) => r.id !== room.id);
         state.chores = state.chores.filter((c) => !(c.roomId === room.id && c.assignedToMemberName === state.user.email));
         state.utilities = state.utilities.filter((u) => !(u.roomId === room.id && u.roomMemberId === me.id));
+        clearGroceryMember(state, room.id, me.id);
         // Room events stay with the room (GET /api/events/user only lists rooms Maya is in).
         // Keep the room joinable again with its code.
         state.availableRooms.push({ ...room, members: room.members.filter((m) => m.id !== me.id) });
@@ -384,6 +387,7 @@ const routes = [
         room.members = room.members.filter((m) => m.id !== target.id);
         state.utilities = state.utilities.filter((u) => u.roomMemberId !== target.id);
         state.chores = state.chores.filter((c) => !(c.roomId === room.id && c.assignedToMemberName === target.email));
+        clearGroceryMember(state, room.id, target.id);
         return { data: room, persist: true };
     }],
     ['GET', /^\/api\/rooms\/([^/]+)$/, (state, { match }) => ({ data: requireRoom(state, match[1]) })],
@@ -568,6 +572,9 @@ const routes = [
         state.events = state.events.filter((e) => e.id !== match[1]);
         return { data: { message: 'Event deleted' }, persist: true };
     }],
+
+    // --- groceries (demo/demoGroceries.js) ---
+    ...createGroceryRoutes({ fail, newId, requireRoom, selfMember, fileList, roundCents, nowIso: () => toLocalIso(new Date()) }),
 
     // --- personal budget ---
     ['GET', /^\/api\/budget\/stats$/, (state, { params }) => {

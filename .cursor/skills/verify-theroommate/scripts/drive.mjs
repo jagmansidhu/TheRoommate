@@ -8,6 +8,7 @@
 //   goto:/path            open a path on the web URL
 //   click:Label           click the button or link whose text or aria-label is exactly Label
 //   fill:Label=value      type into the input whose <label> text is Label
+//   upload:Label=path     pick a local file in the file input whose <label> text is Label
 //   check:Text            click the checkbox in the row (up to 3 parents) whose text includes Text
 //   checked:Text          fail unless that checkbox is checked
 //   wait:Text             wait up to 10 s for Text to appear on the page
@@ -18,7 +19,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 let out = null;
@@ -158,6 +159,25 @@ try {
                 return true;
             })()`);
             if (!ok) throw new Error(`no input labelled "${label}"`);
+        } else if (op === 'upload') {
+            const eq = arg.indexOf('=');
+            const label = arg.slice(0, eq);
+            const file = resolve(arg.slice(eq + 1));
+            if (!existsSync(file)) throw new Error(`no file at ${file}`);
+            const ok = await evaluate(`(() => {
+                const want = ${js(label)};
+                const lab = [...document.querySelectorAll('label')].find(l => l.textContent.trim() === want);
+                const input = lab && (lab.htmlFor ? document.getElementById(lab.htmlFor) : lab.querySelector('input'));
+                if (!input || input.type !== 'file') return false;
+                input.setAttribute('data-drive-upload', '1');
+                return true;
+            })()`);
+            if (!ok) throw new Error(`no file input labelled "${label}"`);
+            const { root } = await send('DOM.getDocument', { depth: 0 });
+            const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-drive-upload="1"]' });
+            await send('DOM.setFileInputFiles', { nodeId, files: [file] });
+            await evaluate(`document.querySelector('[data-drive-upload="1"]').removeAttribute('data-drive-upload')`);
+            await sleep(300);
         } else if (op === 'check') {
             const ok = await evaluate(`(() => {
                 const want = ${js(arg)};

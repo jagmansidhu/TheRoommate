@@ -49,6 +49,22 @@ The `apiClient.js` interceptor is already wired — only server-side needs to be
 
 ---
 
+## 🔵 Grocery receipts on the backend + per-requester one-time bills
+
+**Status:** Deferred (demo-only receipt metadata shipped)  
+**Revisit when:** The backend comes back online, or roommates ask to settle grocery runs inside the app ([issue #24](https://github.com/jagmansidhu/TheRoommate/issues/24)).
+
+**What it is:**  
+The room grocery list ships in Demo Mode with receipt *metadata* only: `POST /api/groceries/{listId}/receipts` lives in `frontend/src/demo/demoGroceries.js` and has no backend counterpart. The issue's follow-up is to read each receipt and bill every grocery item to whoever added it. The room page's "Cost by requester" total is a read-only preview of that split.
+
+**What it looks like:**
+1. Add a receipt endpoint and storage for grocery lists, reusing the n8n/S3 receipt flow in `BudgetServiceImpl` (`receipt_storage`), and a `GroceryReceiptEntity` linked to `GroceryListEntity`.
+2. Parse receipt line items (the existing n8n parser) and match them to grocery items by name, with a manual-fix step for misses.
+3. For each matched item, create a one-time `LedgerEntryEntity` (`LedgerEntryType`) through `LedgerService`, charged to the item's `addedBy` member and owed to the purchaser.
+4. Swap the demo receipt routes for the real ones and keep the demo store's parity table in sync.
+
+---
+
 ## 🔵 Add Pagination to List Endpoints
 
 **Status:** Deferred  
