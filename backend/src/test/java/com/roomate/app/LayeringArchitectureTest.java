@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Enforces controller -> service -> repository -> entities by reading the imports in src/main/java.
- * harness.json declares the same boundaries so they are also checked on every diff.
+ * Enforces controller -> service -> repository -> entities, plus the dto and config limits in RULES.
+ * harness.json repeats these boundaries for the diff check; keep the two in sync.
  */
 class LayeringArchitectureTest {
 
@@ -47,12 +47,11 @@ class LayeringArchitectureTest {
             new Rule("controller", "repository"),
             new Rule("controller", "service.implementation"));
 
-    /** Imports that predate this test. Remove an entry once its import is gone; do not add new ones. */
+    /** Imports that predate this test. Do not add new ones. */
     private static final Set<String> KNOWN_VIOLATIONS = Set.of(
             "controller/AuthController.java -> com.roomate.app.repository.UserRepository",
             "controller/UserController.java -> com.roomate.app.service.implementation.UserServiceImplementation");
 
-    /** Returns "relPath -> import" for every import in {@code source} that breaks a layering rule. */
     static List<String> violations(String relPath, String source) {
         int slash = relPath.indexOf('/');
         if (slash < 0) {

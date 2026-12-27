@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 /**
- * Standalone deterministic harness checker (zero external dependencies).
- * Reads `harness.json` from the trusted base ref (when available) or repo root and checks git diff added
- * lines against conflict markers, debug leftovers, banPatterns, and architectural import boundaries.
+ * Checks lines added since baseRef for conflict markers, debug leftovers, banPatterns and import boundaries.
+ * harness.json comes from baseRef, else the working tree, so a PR's rule edits apply after it merges.
  *
- * Security note: `--run-checks` executes shell commands listed in `harness.json` (preferring `baseRef:harness.json`
- * so untrusted PR edits cannot inject commands). Do NOT run `--run-checks` in privileged `pull_request_target` workflows.
+ * --run-checks executes code from the checkout. Never use it in `pull_request_target` workflows.
  *
  * Usage:
- *   node scripts/harness-check.mjs [baseRef]        # check diff against baseRef (default: origin/main or HEAD~1)
- *   node scripts/harness-check.mjs --run-checks     # also run checks.lint / typecheck / test from base harness.json
+ *   node scripts/harness-check.mjs [baseRef]        # default: origin/main, else HEAD~1
+ *   node scripts/harness-check.mjs --run-checks     # if the diff passes, also run checks.lint / typecheck / test
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

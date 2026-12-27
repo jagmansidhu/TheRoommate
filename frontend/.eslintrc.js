@@ -54,7 +54,7 @@ module.exports = {
       rules: { 'no-restricted-syntax': cra['no-restricted-syntax'] },
     },
     {
-      // Tests drive React with createRoot + act; Testing Library is not installed.
+      // The rule mistakes React's root.render for Testing Library's, which is not installed.
       files: TESTS,
       rules: { 'testing-library/no-unnecessary-act': 'off' },
     },

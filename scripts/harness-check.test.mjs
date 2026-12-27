@@ -58,7 +58,7 @@ const ALLOWED = [
   ['frontend/src/constants/roles.jsx', "export const ROLES = { HEAD_ROOMMATE: 'HEAD_ROOMMATE' };"],
 ];
 
-/** Code that predates the harness. CI only checks added lines; remove an entry once its file is clean. */
+/** Violations that predate the harness. Remove an entry once its file no longer breaks that rule. */
 const KNOWN_VIOLATIONS = [
   `${JAVA}/config/security/JwtAuthenticationFilter.java [backend-no-system-out]`,
   `${JAVA}/config/security/RestAuthenticationEntryPoint.java [backend-no-system-out]`,
@@ -75,7 +75,6 @@ const KNOWN_VIOLATIONS = [
 const tempDirs = [];
 after(() => tempDirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
-/** Commits harness.json, then whatever `addFiles` writes, and runs the checker on that second commit. */
 function check(addFiles) {
   const dir = mkdtempSync(path.join(tmpdir(), 'harness-check-'));
   tempDirs.push(dir);
