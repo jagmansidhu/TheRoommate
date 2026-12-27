@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "checks": {
+    "lint": ["npm --prefix frontend run lint"],
+    "typecheck": ["cd backend && ./mvnw -B -q -DskipTests test-compile"],
+    "test": [
+      "node --test scripts/harness-check.test.mjs scripts/lint-rules.test.mjs",
+      "npm --prefix frontend test -- --watchAll=false",
+      "cd backend && ./mvnw -B package"
+    ]
+  },
+  "rules": {
+    "disallowDebug": true,
+    "maxDiffLines": 1200,
+    "boundaries": [
+      {
+        "id": "backend-entities-standalone",
+        "from": "^backend/src/main/java/com/roomate/app/entities/",
+        "disallowImport": "^com\\.roomate\\.app\\.(?:controller|service|repository|dto|config)\\.",
+        "message": "JPA entities must not depend on controllers, services, repositories, DTOs or config",
+        "remediation": "Keep entities as plain JPA models; map them to DTOs in the service layer."
+      },
+      {
+        "id": "backend-repository-no-upper-layers",
+        "from": "^backend/src/main/java/com/roomate/app/repository/",
+        "disallowImport": "^com\\.roomate\\.app\\.(?:controller|service)\\.",
+        "message": "Repositories must not depend on services or controllers",
+        "remediation": "Repositories only know entities; put orchestration in a service."
+      },
+      {
+        "id": "backend-dto-no-layers",
+        "from": "^backend/src/main/java/com/roomate/app/dto/",
+        "disallowImport": "^com\\.roomate\\.app\\.(?:controller|service|repository)\\.",
+        "message": "DTOs must not depend on controllers, services or repositories",
+        "remediation": "Keep DTOs as data carriers; do lookups in the service that builds them."
+      },
+      {
+        "id": "backend-service-no-controller",
+        "from": "^backend/src/main/java/com/roomate/app/service/",
+        "disallowImport": "^com\\.roomate\\.app\\.controller\\.",
+        "message": "Services must not depend on controllers",
+        "remediation": "Move shared logic into the service; controllers call services, never the reverse."
+      },
+      {
+        "id": "backend-controller-via-service",
+        "from": "^backend/src/main/java/com/roomate/app/controller/",
+        "disallowImport": "^com\\.roomate\\.app\\.(?:repository\\.|service\\.implementation\\.)",
+        "message": "Controllers go through service interfaces, not repositories or service implementations",
+        "remediation": "Inject the interface from com.roomate.app.service and add a service method for the repository call."
+      },
+      {
+        "id": "frontend-no-axios",
+        "from": "^frontend/src/(?!apiClient\\.js$)",
+        "disallowImport": "^axios$",
+        "message": "Demo Mode makes no network requests; only frontend/src/apiClient.js may import axios",
+        "remediation": "Import apiClient from src/apiClient.js and add the route to src/demo/demoStore.js."
+      },
+      {
+        "id": "frontend-pages-no-demo-internals",
+        "from": "^frontend/src/(?:webpages|component|constants)/(?!.*\\.test\\.jsx?$)",
+        "disallowImport": "/demo/",
+        "message": "Pages and components reach Demo Mode through apiClient or useAppData(), not src/demo/* directly",
+        "remediation": "Call the endpoint via apiClient (add a route in demoStore.js) or use resetDemo/login/logout from App.jsx contexts."
+      },
+      {
+        "id": "frontend-demo-no-ui",
+        "from": "^frontend/src/demo/",
+        "disallowImport": "(?:^|/)(?:webpages|component)(?:/|$)|(?:^|/)App(?:\\.jsx?)?$",
+        "message": "src/demo/* is a UI-free fake backend and must not import pages, components or App",
+        "remediation": "Pass what the store needs in as arguments; keep React out of src/demo/."
+      }
+    ],
+    "banPatterns": [
+      {
+        "id": "backend-no-system-out",
+        "pattern": "\\bSystem\\.(?:out|err)\\.print",
+        "files": "^backend/src/main/java/",
+        "message": "Use an SLF4J logger instead of System.out/System.err in backend code",
+        "remediation": "Add @Slf4j (Lombok) or a LoggerFactory logger and log at the right level."
+      },
+      {
+        "id": "backend-no-print-stack-trace",
+        "pattern": "\\.printStackTrace\\(\\s*\\)",
+        "files": "^backend/src/main/java/",
+        "message": "Do not call printStackTrace() in backend code",
+        "remediation": "Log the exception with an SLF4J logger (log.error(\"...\", e)) or map it to a UserApiError response."
+      },
+      {
+        "id": "backend-no-ddl-create",
+        "pattern": "ddl-auto\\s*:\\s*['\"]?create",
+        "files": "^backend/src/main/resources/",
+        "message": "ddl-auto create/create-drop wipes the shared Postgres schema; main config must stay on update/validate",
+        "remediation": "Keep create-drop to backend/src/test/resources/application-test.yml."
+      },
+      {
+        "id": "backend-no-wildcard-cors",
+        "pattern": "@CrossOrigin\\b|allowedOrigin(?:s|Patterns)\\(\\s*\"\\*\"",
+        "files": "^backend/src/main/java/",
+        "message": "CORS is configured once in SecurityConfig from CORS_ALLOWED_ORIGINS; no @CrossOrigin or \"*\" origins",
+        "remediation": "Add the origin to CORS_ALLOWED_ORIGINS instead."
+      },
+      {
+        "id": "backend-no-disabled-tests",
+        "pattern": "@Disabled\\b",
+        "files": "^backend/src/test/",
+        "message": "Do not disable backend tests to get a green build",
+        "remediation": "Fix the test or the code under test."
+      },
+      {
+        "id": "frontend-no-focused-tests",
+        "pattern": "\\b(?:it|test|describe)\\.(?:only|skip)\\s*\\(",
+        "files": "^frontend/src/.*\\.test\\.jsx?$",
+        "message": "Do not commit focused or skipped Jest tests",
+        "remediation": "Remove .only/.skip so the whole suite runs."
+      },
+      {
+        "id": "frontend-no-raw-role-strings",
+        "pattern": "['\"](?:HEAD_ROOMMATE|ASSISTANT|ROOMMATE|GUEST|ADMIN)['\"]",
+        "files": "^frontend/src/.*\\.jsx?$",
+        "excludeFiles": "^frontend/src/(?:constants/roles\\.jsx$|demo/)|\\.test\\.jsx?$",
+        "message": "Use ROLES from frontend/src/constants/roles.jsx instead of raw role strings",
+        "remediation": "import { ROLES } from '../constants/roles' and compare against ROLES.HEAD_ROOMMATE etc."
+      }
+    ]
+  },
+  "context": {
+    "instructions": ["AGENTS.md"]
+  }
+}
