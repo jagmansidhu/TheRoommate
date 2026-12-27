@@ -20,14 +20,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Enforces controller -> service -> repository -> entities, plus the dto and config limits in RULES.
- * harness.json repeats these boundaries for the diff check; keep the two in sync.
+ * harness.json repeats these boundaries for the diff check; scripts/harness-check.test.mjs fails if they differ.
  */
 class LayeringArchitectureTest {
 
     private static final Path APP_ROOT = Paths.get("src/main/java/com/roomate/app");
     private static final String BASE = "com.roomate.app.";
-    private static final Pattern IMPORT =
-            Pattern.compile("^\\s*import\\s+(?:static\\s+)?(com\\.roomate\\.app\\.[\\w.*]+)\\s*;", Pattern.MULTILINE);
+    /** Any full app class name outside a comment line, so inline names count as well as imports. */
+    private static final Pattern REFERENCE =
+            Pattern.compile("^(?!\\s*(?:/?\\*|//)).*?\\b(com\\.roomate\\.app\\.[\\w.*]+)", Pattern.MULTILINE);
 
     private record Rule(String layer, String forbidden) {
     }
@@ -59,7 +60,7 @@ class LayeringArchitectureTest {
         }
         String layer = relPath.substring(0, slash);
         List<String> found = new ArrayList<>();
-        Matcher m = IMPORT.matcher(source);
+        Matcher m = REFERENCE.matcher(source);
         while (m.find()) {
             String imported = m.group(1);
             for (Rule rule : RULES) {
@@ -114,6 +115,8 @@ class LayeringArchitectureTest {
                 "import com.roomate.app.repository.*;").size());
         assertEquals(1, violations("controller/FooController.java",
                 "import com.roomate.app.service.implementation.RoomServiceImplt;").size());
+        assertEquals(1, violations("controller/FooController.java",
+                "    private com.roomate.app.repository.RoomRepository rooms;").size());
     }
 
     @Test

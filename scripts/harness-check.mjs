@@ -100,7 +100,8 @@ const CONFLICT_RE = /^(?:<{7}(?:\s|$)|={7}$|>{7}(?:\s|$))/;
 const DEBUG_RES = [/^\s*debugger\s*;?\s*$/, /\bbreakpoint\s*\(\s*\)/, /\bpdb\.set_trace\s*\(\s*\)/];
 const IMPORT_RES = [
   /\b(?:import|export)\s+(?:[^"'\`\n]*?\s+from\s+)?["']([^"']+)["']/,
-  /\brequire\s*\(\s*["']([^"']+)["']\s*\)/,
+  /^\s*}\s*from\s+["']([^"']+)["']/, // last line of a multi-line import
+  /\b(?:require|import)\s*\(\s*["']([^"']+)["']\s*\)/,
   /^\s*from\s+([A-Za-z0-9_.]+)\s+import\b/,
   /^\s*import\s+(?:static\s+)?([A-Za-z0-9_.]+)/,
 ];
