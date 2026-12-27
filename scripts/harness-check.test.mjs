@@ -37,7 +37,12 @@ const VIOLATIONS = {
     "import { useAppData } from '../App.js';",
     "import Rooms from '../webpages/Rooms';",
   ],
-  'backend-no-qualified-app-names': [`${JAVA}/controller/Qualified.java`, 'private com.roomate.app.repository.RoomRepository rooms;'],
+  'backend-no-qualified-app-names': [
+    `${JAVA}/controller/Qualified.java`,
+    'private com.roomate.app.repository.RoomRepository rooms;',
+    '@Qualifier("rooms") private com.roomate.app.repository.RoomRepository rooms;',
+    '@GetMapping("/rooms") public com.roomate.app.repository.RoomRepository get() {',
+  ],
   'backend-no-system-out': [`${JAVA}/config/Out.java`, 'System.out.println("x");'],
   'backend-no-print-stack-trace': [`${JAVA}/config/Trace.java`, 'e.printStackTrace();'],
   'backend-no-ddl-create': ['backend/src/main/resources/application-dev.yml', 'ddl-auto: create-drop'],

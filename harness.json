@@ -73,7 +73,7 @@
     "banPatterns": [
       {
         "id": "backend-no-qualified-app-names",
-        "pattern": "^(?!\\s*(?:import|package)\\s|\\s*(?:/?\\*|//))[^\"]*\\bcom\\.roomate\\.app\\.\\w",
+        "pattern": "^(?!\\s*(?:import|package)\\s|\\s*(?:/?\\*|//)).*(?<!\")\\bcom\\.roomate\\.app\\.\\w",
         "files": "^backend/src/main/java/",
         "message": "Import app classes instead of writing their full names; import boundaries cannot see inline names",
         "remediation": "Add an import for the class and use its simple name."

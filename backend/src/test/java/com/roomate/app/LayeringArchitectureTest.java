@@ -26,9 +26,9 @@ class LayeringArchitectureTest {
 
     private static final Path APP_ROOT = Paths.get("src/main/java/com/roomate/app");
     private static final String BASE = "com.roomate.app.";
-    /** Any full app class name outside a comment line, so inline names count as well as imports. */
-    private static final Pattern REFERENCE =
-            Pattern.compile("^(?!\\s*(?:/?\\*|//)).*?\\b(com\\.roomate\\.app\\.[\\w.*]+)", Pattern.MULTILINE);
+    private static final Pattern COMMENT_LINE = Pattern.compile("^\\s*(?:/?\\*|//)");
+    /** Any full app class name, so inline names count as well as imports. */
+    private static final Pattern REFERENCE = Pattern.compile("\\b(com\\.roomate\\.app\\.[\\w.*]+)");
 
     private record Rule(String layer, String forbidden) {
     }
@@ -60,14 +60,19 @@ class LayeringArchitectureTest {
         }
         String layer = relPath.substring(0, slash);
         List<String> found = new ArrayList<>();
-        Matcher m = REFERENCE.matcher(source);
-        while (m.find()) {
-            String imported = m.group(1);
-            for (Rule rule : RULES) {
-                String forbidden = BASE + rule.forbidden() + ".";
-                if (rule.layer().equals(layer) && imported.startsWith(forbidden)) {
-                    found.add(relPath + " -> " + imported);
-                    break;
+        for (String line : source.lines().toList()) {
+            if (COMMENT_LINE.matcher(line).find()) {
+                continue;
+            }
+            Matcher m = REFERENCE.matcher(line);
+            while (m.find()) {
+                String imported = m.group(1);
+                for (Rule rule : RULES) {
+                    String forbidden = BASE + rule.forbidden() + ".";
+                    if (rule.layer().equals(layer) && imported.startsWith(forbidden)) {
+                        found.add(relPath + " -> " + imported);
+                        break;
+                    }
                 }
             }
         }
@@ -117,6 +122,9 @@ class LayeringArchitectureTest {
                 "import com.roomate.app.service.implementation.RoomServiceImplt;").size());
         assertEquals(1, violations("controller/FooController.java",
                 "    private com.roomate.app.repository.RoomRepository rooms;").size());
+        assertEquals(List.of("controller/FooController.java -> com.roomate.app.service.implementation.RoomServiceImplt"),
+                violations("controller/FooController.java", "private final com.roomate.app.service.RoomService svc"
+                        + " = new com.roomate.app.service.implementation.RoomServiceImplt();"));
     }
 
     @Test
