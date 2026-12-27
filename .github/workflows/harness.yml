@@ -1,0 +1,44 @@
+name: Harness
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, boundaries and frontend tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # harness-check diffs against the base branch
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Check added lines against harness.json
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/harness-check.mjs "origin/$BASE_REF"
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci --legacy-peer-deps
+
+      - name: Lint frontend
+        run: npm --prefix frontend run lint
+
+      - name: Test the lint and harness rules
+        run: node --test scripts/harness-check.test.mjs scripts/lint-rules.test.mjs
+
+      - name: Test frontend
+        run: npm --prefix frontend test -- --watchAll=false
