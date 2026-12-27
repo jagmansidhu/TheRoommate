@@ -9,11 +9,11 @@ const noAxios = {
   message: 'Demo Mode makes no network requests. Import apiClient from src/apiClient.js; only apiClient.js may switch back to axios.',
 };
 const noDemoInternals = {
-  group: ['**/demo/*'],
+  group: ['**/demo/**'],
   message: 'Pages and components reach Demo Mode through apiClient or useAppData() from App.jsx, not src/demo/* directly.',
 };
 const noUiInDemo = {
-  group: ['**/webpages/**', '**/component/**', '**/App'],
+  group: ['**/webpages/**', '**/component/**', '**/App', '**/App.*'],
   message: 'src/demo/* is a UI-free fake backend. Pass what the store needs in as arguments.',
 };
 const noRawRoles = {

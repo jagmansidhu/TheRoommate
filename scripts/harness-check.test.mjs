@@ -11,15 +11,30 @@ const CHECKER = path.join(ROOT, 'scripts/harness-check.mjs');
 const { rules } = JSON.parse(readFileSync(path.join(ROOT, 'harness.json'), 'utf8'));
 const JAVA = 'backend/src/main/java/com/roomate/app';
 
+/** Rule id -> [file, ...lines]; every line must be caught. */
 const VIOLATIONS = {
   'backend-entities-standalone': [`${JAVA}/entities/Foo.java`, 'import com.roomate.app.dto.RoomDto;'],
-  'backend-repository-no-upper-layers': [`${JAVA}/repository/Foo.java`, 'import com.roomate.app.service.RoomService;'],
+  'backend-repository-no-upper-layers': [
+    `${JAVA}/repository/Foo.java`,
+    'import com.roomate.app.service.RoomService;',
+    'import static com.roomate.app.service.RoomService.LIMIT;',
+  ],
   'backend-dto-no-layers': [`${JAVA}/dto/Foo.java`, 'import com.roomate.app.repository.RoomRepository;'],
   'backend-service-no-controller': [`${JAVA}/service/Foo.java`, 'import com.roomate.app.controller.RoomController;'],
   'backend-controller-via-service': [`${JAVA}/controller/Foo.java`, 'import com.roomate.app.service.implementation.RoomServiceImplt;'],
   'frontend-no-axios': ['frontend/src/webpages/Axios.jsx', "import axios from 'axios';"],
-  'frontend-pages-no-demo-internals': ['frontend/src/webpages/Demo.jsx', "import { loadState } from '../demo/demoStore';"],
-  'frontend-demo-no-ui': ['frontend/src/demo/foo.js', "import App from '../App';"],
+  'frontend-pages-no-demo-internals': [
+    'frontend/src/webpages/Demo.jsx',
+    "import { loadState } from '../demo/demoStore';",
+    "import { seed } from '../demo/fixtures/rooms';",
+  ],
+  'frontend-demo-no-ui': [
+    'frontend/src/demo/foo.js',
+    "import { useAppData } from '../App';",
+    "import { useAppData } from '../App.jsx';",
+    "import { useAppData } from '../App.js';",
+    "import Rooms from '../webpages/Rooms';",
+  ],
   'backend-no-system-out': [`${JAVA}/config/Out.java`, 'System.out.println("x");'],
   'backend-no-print-stack-trace': [`${JAVA}/config/Trace.java`, 'e.printStackTrace();'],
   'backend-no-ddl-create': ['backend/src/main/resources/application-dev.yml', 'ddl-auto: create-drop'],
@@ -33,6 +48,7 @@ const VIOLATIONS = {
 const ALLOWED = [
   [`${JAVA}/controller/Foo.java`, 'import com.roomate.app.service.RoomService;'],
   [`${JAVA}/service/implementation/Foo.java`, 'import com.roomate.app.repository.RoomRepository;'],
+  [`${JAVA}/repository/Foo.java`, 'import static com.roomate.app.entities.room.RoomMemberEnum.GUEST;'],
   [`${JAVA}/config/Cors.java`, 'registry.addMapping("/**").allowedOrigins(origins);'],
   ['backend/src/main/resources/application-dev.yml', 'ddl-auto: validate'],
   ['backend/src/test/resources/application-test.yml', 'ddl-auto: create-drop'],
@@ -74,14 +90,14 @@ function check(addFiles) {
   addFiles(dir);
   commit();
   const run = spawnSync(process.execPath, [CHECKER, 'HEAD~1'], { cwd: dir, encoding: 'utf8' });
-  const hits = [...run.stderr.matchAll(/^(\S+):\d+ (\[[\w-]+\])/gm)].map((m) => `${m[1]} ${m[2]}`);
-  return { status: run.status, hits: [...new Set(hits)].sort(), output: run.stdout + run.stderr };
+  const hits = [...run.stderr.matchAll(/^(\S+):(\d+) (\[[\w-]+\])/gm)].map(([, file, line, rule]) => ({ file, line, rule }));
+  return { status: run.status, hits, output: run.stdout + run.stderr };
 }
 
 const writeLines = (files) => (dir) => {
-  for (const [file, line] of files) {
+  for (const [file, ...lines] of files) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    writeFileSync(path.join(dir, file), `${line}\n`);
+    writeFileSync(path.join(dir, file), `${lines.join('\n')}\n`);
   }
 };
 
@@ -93,7 +109,8 @@ test('every harness rule has a violation case', () => {
 test('each rule catches its violation', () => {
   const { status, hits, output } = check(writeLines(Object.values(VIOLATIONS)));
   assert.equal(status, 1, output);
-  assert.deepEqual(hits, Object.entries(VIOLATIONS).map(([id, [file]]) => `${file} [${id}]`).sort());
+  const expected = Object.entries(VIOLATIONS).flatMap(([id, [file, ...lines]]) => lines.map((_, i) => `${file}:${i + 1} [${id}]`));
+  assert.deepEqual([...new Set(hits.map((h) => `${h.file}:${h.line} ${h.rule}`))].sort(), expected.sort());
 });
 
 test('code that follows the rules passes', () => {
@@ -108,5 +125,5 @@ test('the repository only has its known violations', () => {
     const present = files.split('\0').filter((file) => file && existsSync(path.join(ROOT, file)));
     for (const file of present) cpSync(path.join(ROOT, file), path.join(dir, file));
   });
-  assert.deepEqual(hits, KNOWN_VIOLATIONS);
+  assert.deepEqual([...new Set(hits.map((h) => `${h.file} ${h.rule}`))].sort(), KNOWN_VIOLATIONS);
 });

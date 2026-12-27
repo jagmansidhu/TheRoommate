@@ -104,7 +104,7 @@ const IMPORT_RES = [
   /\b(?:import|export)\s+(?:[^"'\`\n]*?\s+from\s+)?["']([^"']+)["']/,
   /\brequire\s*\(\s*["']([^"']+)["']\s*\)/,
   /^\s*from\s+([A-Za-z0-9_.]+)\s+import\b/,
-  /^\s*import\s+([A-Za-z0-9_.]+)/,
+  /^\s*import\s+(?:static\s+)?([A-Za-z0-9_.]+)/,
 ];
 
 const added = [];

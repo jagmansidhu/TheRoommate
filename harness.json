@@ -65,7 +65,7 @@
       {
         "id": "frontend-demo-no-ui",
         "from": "^frontend/src/demo/",
-        "disallowImport": "(?:^|/)(?:webpages|component|App)(?:/|$)",
+        "disallowImport": "(?:^|/)(?:webpages|component)(?:/|$)|(?:^|/)App(?:\\.jsx?)?$",
         "message": "src/demo/* is a UI-free fake backend and must not import pages, components or App",
         "remediation": "Pass what the store needs in as arguments; keep React out of src/demo/."
       }
