@@ -81,7 +81,7 @@ module.exports = {
       rules: { 'no-restricted-syntax': restrictSyntax(noDynamicAxios, noDynamicUi) },
     },
     {
-      // Tests stub window.fetch and window.XMLHttpRequest to assert that nothing calls them.
+      // Tests spy on window.XMLHttpRequest to assert that nothing uses it.
       files: TESTS,
       rules: {
         'no-restricted-properties': cra['no-restricted-properties'],

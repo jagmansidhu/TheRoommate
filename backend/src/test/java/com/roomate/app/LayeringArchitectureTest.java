@@ -27,7 +27,7 @@ class LayeringArchitectureTest {
     private static final Path APP_ROOT = Paths.get("src/main/java/com/roomate/app");
     private static final String BASE = "com.roomate.app.";
     private static final Pattern COMMENT_LINE = Pattern.compile("^\\s*(?:/?\\*|//)");
-    /** Any full app class name, so inline names count as well as imports. */
+    /** Matches inline full names as well as imports. */
     private static final Pattern REFERENCE = Pattern.compile("\\b(com\\.roomate\\.app\\.[\\w.*]+)");
 
     private record Rule(String layer, String forbidden) {
