@@ -48,7 +48,7 @@ module.exports = {
     ],
     'no-restricted-properties': [
       ...cra['no-restricted-properties'],
-      ...['window', 'globalThis'].flatMap((object) =>
+      ...['window', 'globalThis', 'global'].flatMap((object) =>
         ['fetch', 'XMLHttpRequest'].map((property) => ({ object, property, message: NO_NETWORK }))
       ),
     ],
