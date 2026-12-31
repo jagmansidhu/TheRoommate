@@ -23,7 +23,7 @@ const noRawRoles = {
   message: 'Use ROLES from src/constants/roles.jsx instead of a raw role string.',
 };
 
-// no-restricted-imports only sees static imports. Selectors cannot contain a literal slash, hence \\u002F.
+// no-restricted-imports only sees static imports. A bare slash ends a selector regex, hence \\u002F.
 const dynamicImport = (source, { message }) => ({
   selector: `:matches(ImportExpression[source.value=/${source}/], CallExpression[callee.name="require"][arguments.0.value=/${source}/])`,
   message,
@@ -81,7 +81,7 @@ module.exports = {
       rules: { 'no-restricted-syntax': restrictSyntax(noDynamicAxios, noDynamicUi) },
     },
     {
-      // Tests spy on window.XMLHttpRequest to assert that nothing uses it.
+      // Tests stub fetch and XMLHttpRequest to assert nothing uses them.
       files: TESTS,
       rules: {
         'no-restricted-properties': cra['no-restricted-properties'],
