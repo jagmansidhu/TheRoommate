@@ -41,8 +41,8 @@ Canonical AI coding guidance for this repository. Keep this file as the source o
 - Deterministic checks (run in CI by `.github/workflows/harness.yml`; the Maven build runs the backend layering test):
   - `npm --prefix frontend run lint`: ESLint, zero warnings allowed. Rules are in `frontend/.eslintrc.js`; ESLint replaces rule options rather than merging them, so spread CRA's entries back in when overriding one.
   - `node scripts/harness-check.mjs [baseRef]`: checks committed lines added since `baseRef` (default `origin/main`) against the boundaries and banned patterns in `harness.json`. It reads `harness.json` from `baseRef`, so a rule change takes effect after it merges. Older violations are only reported when their lines change.
-  - `node --test scripts/harness-check.test.mjs scripts/lint-rules.test.mjs`: proves each rule catches a violation. A new `harness.json` rule needs a case here.
-  - `LayeringArchitectureTest` (in `mvn test`): scans every backend import for `controller -> service -> repository -> entities`. Its `KNOWN_VIOLATIONS`, like the one in `harness-check.test.mjs`, should only shrink.
+  - `node --test scripts/harness-check.test.mjs scripts/lint-rules.test.mjs`: proves each rule catches a violation. A new `harness.json` rule needs a case here. It also fails if the backend boundaries in `harness.json` and `LayeringArchitectureTest` differ, so change both together.
+  - `LayeringArchitectureTest` (in `mvn test`): scans every backend import and inline full class name for `controller -> service -> repository -> entities`. Its `KNOWN_VIOLATIONS`, like the one in `harness-check.test.mjs`, should only shrink.
 - Production: only the frontend is deployed (Railway, `frontend/railway.json`, static nginx). `backend/railway.json` remains for when the backend comes back online.
 
 ## Project-Specific Conventions

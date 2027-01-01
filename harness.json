@@ -51,7 +51,7 @@
       {
         "id": "frontend-no-axios",
         "from": "^frontend/src/(?!apiClient\\.js$)",
-        "disallowImport": "^axios$",
+        "disallowImport": "^axios(?:/|$)",
         "message": "Demo Mode makes no network requests; only frontend/src/apiClient.js may import axios",
         "remediation": "Import apiClient from src/apiClient.js and add the route to src/demo/demoStore.js."
       },
@@ -71,6 +71,13 @@
       }
     ],
     "banPatterns": [
+      {
+        "id": "backend-no-qualified-app-names",
+        "pattern": "^(?!\\s*(?:import|package)\\s|\\s*(?:/?\\*|//)).*(?<!\")\\bcom\\.roomate\\.app\\.\\w",
+        "files": "^backend/src/main/java/",
+        "message": "Import app classes instead of writing their full names; import boundaries cannot see inline names",
+        "remediation": "Add an import for the class and use its simple name."
+      },
       {
         "id": "backend-no-system-out",
         "pattern": "\\bSystem\\.(?:out|err)\\.print",
@@ -108,14 +115,14 @@
       },
       {
         "id": "frontend-no-focused-tests",
-        "pattern": "\\b(?:it|test|describe)\\.(?:only|skip)\\s*\\(",
+        "pattern": "\\b(?:it|test|describe)\\.(?:only|skip)\\b|\\b(?:fit|xit|xtest|fdescribe|xdescribe)\\b\\s*[(.]",
         "files": "^frontend/src/.*\\.test\\.jsx?$",
         "message": "Do not commit focused or skipped Jest tests",
-        "remediation": "Remove .only/.skip so the whole suite runs."
+        "remediation": "Remove .only/.skip and the f/x prefixes so the whole suite runs."
       },
       {
         "id": "frontend-no-raw-role-strings",
-        "pattern": "['\"](?:HEAD_ROOMMATE|ASSISTANT|ROOMMATE|GUEST|ADMIN)['\"]",
+        "pattern": "['\"`](?:HEAD_ROOMMATE|ASSISTANT|ROOMMATE|GUEST|ADMIN)['\"`]",
         "files": "^frontend/src/.*\\.jsx?$",
         "excludeFiles": "^frontend/src/(?:constants/roles\\.jsx$|demo/)|\\.test\\.jsx?$",
         "message": "Use ROLES from frontend/src/constants/roles.jsx instead of raw role strings",

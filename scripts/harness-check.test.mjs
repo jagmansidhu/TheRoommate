@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -22,11 +22,13 @@ const VIOLATIONS = {
   'backend-dto-no-layers': [`${JAVA}/dto/Foo.java`, 'import com.roomate.app.repository.RoomRepository;'],
   'backend-service-no-controller': [`${JAVA}/service/Foo.java`, 'import com.roomate.app.controller.RoomController;'],
   'backend-controller-via-service': [`${JAVA}/controller/Foo.java`, 'import com.roomate.app.service.implementation.RoomServiceImplt;'],
-  'frontend-no-axios': ['frontend/src/webpages/Axios.jsx', "import axios from 'axios';"],
+  'frontend-no-axios': ['frontend/src/webpages/Axios.jsx', "import axios from 'axios';", "import axios from 'axios/dist/axios';"],
   'frontend-pages-no-demo-internals': [
     'frontend/src/webpages/Demo.jsx',
     "import { loadState } from '../demo/demoStore';",
     "import { seed } from '../demo/fixtures/rooms';",
+    "} from '../demo/demoStore';",
+    "const load = () => import('../demo/demoStore');",
   ],
   'frontend-demo-no-ui': [
     'frontend/src/demo/foo.js',
@@ -35,17 +37,26 @@ const VIOLATIONS = {
     "import { useAppData } from '../App.js';",
     "import Rooms from '../webpages/Rooms';",
   ],
+  'backend-no-qualified-app-names': [
+    `${JAVA}/controller/Qualified.java`,
+    'private com.roomate.app.repository.RoomRepository rooms;',
+    '@Qualifier("rooms") private com.roomate.app.repository.RoomRepository rooms;',
+    '@GetMapping("/rooms") public com.roomate.app.repository.RoomRepository get() {',
+  ],
   'backend-no-system-out': [`${JAVA}/config/Out.java`, 'System.out.println("x");'],
   'backend-no-print-stack-trace': [`${JAVA}/config/Trace.java`, 'e.printStackTrace();'],
   'backend-no-ddl-create': ['backend/src/main/resources/application-dev.yml', 'ddl-auto: create-drop'],
   'backend-no-wildcard-cors': [`${JAVA}/config/Cors.java`, 'registry.addMapping("/**").allowedOrigins("*");'],
   'backend-no-disabled-tests': ['backend/src/test/java/com/roomate/app/FooTest.java', '@Disabled("flaky")'],
-  'frontend-no-focused-tests': ['frontend/src/Foo.test.jsx', "it.only('works', () => {});"],
-  'frontend-no-raw-role-strings': ['frontend/src/component/Role.jsx', "const isHead = role === 'HEAD_ROOMMATE';"],
+  'frontend-no-focused-tests': ['frontend/src/Foo.test.jsx', "it.only('works', () => {});", "it.skip.each([1])('works', () => {});", "fit('works', () => {});", "xdescribe('works', () => {});"],
+  'frontend-no-raw-role-strings': ['frontend/src/component/Role.jsx', "const isHead = role === 'HEAD_ROOMMATE';", 'const isGuest = role === `GUEST`;'],
   'no-debug-leftover': ['frontend/src/component/Debug.jsx', 'debugger;'],
 };
 
 const ALLOWED = [
+  [`${JAVA}/entities/Foo.java`, 'package com.roomate.app.entities;'],
+  [`${JAVA}/config/Scan.java`, ' * See {@link com.roomate.app.service.RoomService}.', '@ComponentScan("com.roomate.app.config")'],
+  ['frontend/src/webpages/Bar.test.jsx', "it('works', () => { profit(1); });"],
   [`${JAVA}/controller/Foo.java`, 'import com.roomate.app.service.RoomService;'],
   [`${JAVA}/service/implementation/Foo.java`, 'import com.roomate.app.repository.RoomRepository;'],
   [`${JAVA}/repository/Foo.java`, 'import static com.roomate.app.entities.room.RoomMemberEnum.GUEST;'],
@@ -115,7 +126,7 @@ test('each rule catches its violation', () => {
 test('code that follows the rules passes', () => {
   const { status, output } = check(writeLines(ALLOWED));
   assert.equal(status, 0, output);
-  assert.match(output, new RegExp(`${ALLOWED.length} added line`));
+  assert.match(output, new RegExp(`${ALLOWED.flatMap(([, ...lines]) => lines).length} added line`));
 });
 
 test('the repository only has its known violations', () => {
@@ -125,4 +136,18 @@ test('the repository only has its known violations', () => {
     for (const file of present) cpSync(path.join(ROOT, file), path.join(dir, file));
   });
   assert.deepEqual([...new Set(hits.map((h) => `${h.file} ${h.rule}`))].sort(), KNOWN_VIOLATIONS);
+});
+
+test('Java boundaries match LayeringArchitectureTest', () => {
+  const source = readFileSync(path.join(ROOT, 'backend/src/test/java/com/roomate/app/LayeringArchitectureTest.java'), 'utf8');
+  const inJava = [...source.matchAll(/new Rule\("([\w.]+)", "([\w.]+)"\)/g)].map(([, from, to]) => `${from} -> ${to}`);
+  const layers = readdirSync(path.join(ROOT, JAVA), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const inHarness = layers.flatMap((from) =>
+    [...layers, 'service.implementation']
+      .filter((to) => rules.boundaries.some((b) => new RegExp(b.from).test(`${JAVA}/${from}/Foo.java`) && new RegExp(b.disallowImport).test(`com.roomate.app.${to}.Foo`)))
+      .map((to) => `${from} -> ${to}`)
+  );
+  // A ban on a package covers its subpackages, so the narrower pair is redundant.
+  const minimal = (pairs) => pairs.filter((pair) => !pairs.some((other) => pair.startsWith(`${other}.`))).sort();
+  assert.deepEqual(minimal(inHarness), minimal(inJava));
 });
